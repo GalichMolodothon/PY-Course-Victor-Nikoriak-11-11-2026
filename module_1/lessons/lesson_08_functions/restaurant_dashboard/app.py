@@ -6,6 +6,7 @@
 #  Запуск:
 #      pip install streamlit plotly seaborn
 #      streamlit run app.py
+#  (або просто `python app.py` — файл сам перезапуститься через streamlit run)
 #
 #  Уся логіка — у pipeline.py (чисті функції: predicates, transformers,
 #  reducers). Цей файл лише:
@@ -19,9 +20,19 @@
 # ============================================================
 
 import inspect
+import sys
 
 import plotly.graph_objects as go
 import streamlit as st
+from streamlit import runtime
+
+# Запустили як `python app.py`? Тоді перезапускаємо себе через
+# `streamlit run app.py` — інакше сторінки не буде, лише попередження.
+if __name__ == "__main__" and not runtime.exists():
+    from streamlit.web import cli as stcli
+
+    sys.argv = ["streamlit", "run", __file__, *sys.argv[1:]]
+    sys.exit(stcli.main())
 
 from pipeline import (
     DAY_UA, SEX_UA, SMOKER_UA, TIME_UA, apply_filters, calc_kpis, enrich_order,
