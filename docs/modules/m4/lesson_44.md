@@ -41,6 +41,9 @@
 
 **Ноутбук заняття:** [Відкрити вправи в Colab](https://colab.research.google.com/github/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/blob/main/module_4/lessons/lesson_44_llm_api/note_lesson_44_llm_student.ipynb){ .md-button .md-button--primary } [Переглянути розв’язки](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/blob/main/module_4/lessons/lesson_44_llm_api/note_lesson_44_llm.ipynb){ .solutions-link } — вправи на `FakeLLM`, ключ не потрібен; з ключем Gemini — ще й справжні виклики.
 
+!!! tip "Презентація уроку"
+    Файл **`Як підключити LLM до застосунку.html`** у [папці уроку](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_4/lessons/lesson_44_llm_api). Завантаж і відкрий у браузері: працює без інтернету, гортається стрілками ← →. 31 екран: LLM API — це звичайний HTTP, токени й вартість, ключі. Карта архітектури і шлях `analyze` крок за кроком (новий аналіз, повтор із бази, кеш, breaker → 503) з реальним промптом і JSON. Межа між сирою відповіддю моделі й перевіреним `NewsAnalysis`, повтори, кеш, фонові задачі.
+
 ## Де читати в книзі { #book }
 
 Цей урок — **огляд**. Повний шлях FastAPI веде книга [News Hub: FastAPI Zero to Hero](https://nikoriakviktor.github.io/news_hub/tutorials/) — для цього уроку це крок 7 Zero to Hero. Для кожної теми уроку нижче: **практика** — крок маршруту, де ти збираєш той самий код; **як працює** — розділ довідника книги, де пояснено, що відбувається всередині.
