@@ -26,6 +26,7 @@ networkx
 beautifulsoup4
 wordcloud
 tqdm
+prettytable
 nltk
 pymorphy3
 pymorphy3-dicts-uk

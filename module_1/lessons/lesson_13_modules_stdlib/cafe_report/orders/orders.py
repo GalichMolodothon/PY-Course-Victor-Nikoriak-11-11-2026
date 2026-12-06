@@ -44,6 +44,37 @@ def in_month(raw, year, month):
     return raw.timestamp.year == year and raw.timestamp.month == month
 
 
+# Набір seaborn "tips" (урок 8): дні й прийоми їжі англійською → як у rules.DAYS
+TIPS_DAYS = {"Thur": "чт", "Fri": "пт", "Sat": "сб", "Sun": "нд"}
+TIPS_TIMES = {"Lunch": "обід", "Dinner": "вечеря"}
+
+
+def orders_from_tips(rows):
+    """Рядки набору tips (словники) -> list[Order]."""
+    return [
+        Order(
+            total_bill=float(row["total_bill"]),
+            tip=float(row["tip"]),
+            day=TIPS_DAYS[str(row["day"])],
+            time=TIPS_TIMES[str(row["time"])],
+            size=int(row["size"]),
+        )
+        for row in rows
+    ]
+
+
+def load_tips_orders():
+    """244 справжні чеки з набору seaborn "tips" -> list[Order].
+
+    seaborn — сторонній пакет (pip install seaborn), тому імпорт усередині функції:
+    main.py і тести працюють і без нього. Перший виклик качає дані з інтернету, далі — з кешу.
+    """
+    import seaborn as sns
+
+    tips_df = sns.load_dataset("tips")
+    return orders_from_tips(tips_df.to_dict("records"))
+
+
 def to_order(raw):
     """RawOrder -> Order: день і прийом їжі обчислюються з мітки часу."""
     return Order(

@@ -247,3 +247,12 @@ module_1/lessons/lesson_18_module1_review/capstone/solution
 # урок 33: робоча копія бази й звіт, які створює ноутбук
 module_4/lessons/lesson_33_rest_api_design/meteo_lesson.db
 module_4/lessons/lesson_33_rest_api_design/stations_report.csv
+
+# урок 13: модулі, які ноутбук створює через %%writefile (кожен запуск записує їх заново)
+module_1/lessons/lesson_13_modules_stdlib/rules.py
+module_1/lessons/lesson_13_modules_stdlib/orders.py
+module_1/lessons/lesson_13_modules_stdlib/report.py
+module_1/lessons/lesson_13_modules_stdlib/main.py
+module_1/lessons/lesson_13_modules_stdlib/calendar.py
+module_1/lessons/lesson_13_modules_stdlib/week.py
+module_1/lessons/lesson_13_modules_stdlib/project/

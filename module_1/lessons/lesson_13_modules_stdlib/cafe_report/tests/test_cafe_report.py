@@ -5,9 +5,9 @@ import io
 from datetime import datetime
 
 import main
-from orders.orders import Order, RawOrder, generate_raw_orders, in_month, to_order
+from orders.orders import Order, RawOrder, generate_raw_orders, in_month, orders_from_tips, to_order
 from reports import report
-from reports.report import best_day, count_by_day, revenue_by_day
+from reports.report import GREEN, RED, RESET, best_day, count_by_day, meal_table, report_table, revenue_by_day, worst_day
 from rules.rules import MONTHS, day_from_timestamp, meal_type_from_hour
 
 
@@ -32,6 +32,12 @@ def test_to_order():
     assert in_month(raw, 2024, 7) and not in_month(raw, 2023, 7)
 
 
+def test_orders_from_tips():
+    rows = [{"total_bill": 16.99, "tip": 1.01, "sex": "Female", "smoker": "No", "day": "Sun", "time": "Dinner", "size": 2},
+            {"total_bill": 27.2, "tip": 4.0, "sex": "Male", "smoker": "No", "day": "Thur", "time": "Lunch", "size": 4}]
+    assert orders_from_tips(rows) == [Order(16.99, 1.01, "нд", "вечеря", 2), Order(27.2, 4.0, "чт", "обід", 4)]
+
+
 def test_generate_is_reproducible():
     first = generate_raw_orders(300, seed=42)
     assert first == generate_raw_orders(300, seed=42)
@@ -48,6 +54,39 @@ def test_report_functions():
     assert revenue_by_day(orders) == {"пт": 860.0, "сб": 980.0}
     assert best_day(revenue_by_day(orders)) == "сб"
     assert best_day({}) is None
+    assert worst_day(revenue_by_day(orders)) == "пт"
+    assert worst_day({}) is None
+
+
+def test_report_table():
+    orders = [Order(540.0, 50.0, "пт", "вечеря", 2), Order(320.0, 30.0, "пт", "обід", 1),
+              Order(980.0, 120.0, "сб", "вечеря", 4)]
+    table = report_table(orders)
+    assert table.field_names == ["День", "Чеків", "Виторг", "Середній чек"]
+    assert table.rows == [["пт", 2, "860.00", "430.00"], ["сб", 1, "980.00", "980.00"]]
+    assert "\033[" not in table.get_string()                      # без color — жодних ANSI-кодів
+
+
+def test_meal_table():
+    orders = [Order(540.0, 50.0, "пт", "вечеря", 2), Order(320.0, 30.0, "пт", "обід", 1),
+              Order(980.0, 120.0, "сб", "вечеря", 4), Order(400.0, 40.0, "сб", "вечеря", 2)]
+    table = meal_table(orders, bar_width=8)
+    assert table.field_names == ["Прийом їжі", "Чеків", "Частка", "", "Виторг", "Середній чек"]
+    assert table.rows == [["вечеря", 3, "75%", "██████", "1920.00", "640.00"],   # найчастіший — першим
+                          ["обід", 1, "25%", "██", "320.00", "320.00"]]
+
+
+def test_report_table_color():
+    orders = [Order(540.0, 50.0, "пт", "вечеря", 2), Order(320.0, 30.0, "пт", "обід", 1),
+              Order(980.0, 120.0, "сб", "вечеря", 4)]
+    text = report_table(orders, color=True).get_string()
+    best_line = next(line for line in text.splitlines() if "сб" in line)
+    worst_line = next(line for line in text.splitlines() if "пт" in line)
+    assert GREEN in best_line and RESET in best_line             # найкращий день — зелений
+    assert RED in worst_line                                     # найгірший — червоний
+    plain = report_table(orders).get_string()
+    strip = lambda line: line.replace(GREEN, "").replace(RED, "").replace(RESET, "").replace("\033[1m", "")
+    assert [strip(line) for line in text.splitlines()] == plain.splitlines()   # рамка не з'їхала
 
 
 def test_import_prints_nothing():
@@ -66,9 +105,10 @@ def test_main_usage_and_report():
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         main.main(["main.py", "2024", "7"])
+    assert "\033[" not in out.getvalue()                          # не термінал → без кольору
     lines = out.getvalue().splitlines()
     assert lines[0] == "Звіт кафе: липень 2024, днів: 31, чеків: 86"
-    assert lines[-2] == "Найкращий день: пн"
+    assert lines[-1] == "Найкращий день: пн"
 
 
 if __name__ == "__main__":

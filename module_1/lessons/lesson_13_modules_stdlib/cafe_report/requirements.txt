@@ -1,0 +1,2 @@
+prettytable
+seaborn        # лише для демо: python -m reports.report
