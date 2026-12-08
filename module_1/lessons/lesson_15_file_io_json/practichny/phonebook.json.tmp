@@ -1,0 +1,112 @@
+{
+    "Olena Kovalenko": {
+        "phone": "+380636666222",
+        "balance": 50.0,
+        "city": "Полтава"
+    },
+    "Andrii Shevchenko": {
+        "phone": "+380501234567",
+        "balance": 1250.5,
+        "city": "Полтава"
+    },
+    "Kateryna Bondarenko": {
+        "phone": "+380679876543",
+        "balance": 0.0,
+        "city": "Полтава"
+    },
+    "Maksym Tkachenko": {
+        "phone": "+380932345678",
+        "balance": 340.75,
+        "city": "Харків"
+    },
+    "Iryna Kravchenko": {
+        "phone": "+380663456789",
+        "balance": 980.0,
+        "city": "Харків"
+    },
+    "Danylo Melnyk": {
+        "phone": "+380974567890",
+        "balance": 15.2,
+        "city": "Харків"
+    },
+    "Sofiia Moroz": {
+        "phone": "+380685678901",
+        "balance": 4200.0,
+        "city": "Черкаси"
+    },
+    "Artem Lysenko": {
+        "phone": "+380956789012",
+        "balance": 120.4,
+        "city": "Черкаси"
+    },
+    "Mariia Savchenko": {
+        "phone": "+380637890123",
+        "balance": 615.0,
+        "city": "Черкаси"
+    },
+    "Bohdan Polishchuk": {
+        "phone": "+380508901234",
+        "balance": 275.9,
+        "city": "Суми"
+    },
+    "Yuliia Rudenko": {
+        "phone": "+380679012345",
+        "balance": 85.0,
+        "city": "Суми"
+    },
+    "Nazarii Marchenko": {
+        "phone": "+380930123456",
+        "balance": 1540.3,
+        "city": "Суми"
+    },
+    "Veronika Hrytsenko": {
+        "phone": "+380661122334",
+        "balance": 310.0,
+        "city": "Суми"
+    },
+    "Taras Pavlenko": {
+        "phone": "+380972233445",
+        "balance": 0.0,
+        "city": "Харків"
+    },
+    "Anastasiia Zakharchenko": {
+        "phone": "+380683344556",
+        "balance": 2190.8,
+        "city": "Полтава"
+    },
+    "Vladyslav Khomenko": {
+        "phone": "+380954455667",
+        "balance": 49.99,
+        "city": "Київ"
+    },
+    "Diana Kozlov": {
+        "phone": "+380635566778",
+        "balance": 730.25,
+        "city": "Київ"
+    },
+    "Oleh Sydorenko": {
+        "phone": "+380506677889",
+        "balance": 160.0,
+        "city": "Київ"
+    },
+    "Viktoriia Vlasenko": {
+        "phone": "+380677788990",
+        "balance": 5100.45,
+        "city": "Київ"
+    },
+    "Roman Lytvynenko": {
+        "phone": "+380938899001",
+        "balance": -12.5,
+        "city": "Київ"
+    },
+    "Roman Vlasenko": {
+        "phone": "+380978899001",
+        "balance": -5,
+        "city": "Київ"
+    },
+    "TestName TestLastname": {
+        "phone": "+380664854585",
+        "balance": 63.0,
+        "city": "Суми"
+    }
+}
