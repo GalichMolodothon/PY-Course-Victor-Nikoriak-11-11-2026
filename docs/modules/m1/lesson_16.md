@@ -16,7 +16,7 @@
 - розв'язувати конфлікт злиття й пояснювати, чому код різних людей не конфліктує, коли кожен працює у своєму файлі;
 - писати функцію за контрактом так, щоб проєкт працював після злиття всіх частин.
 
-**Задача розділу.** Чотири команди по 4–6 людей; кожна збирає свою копію проєкту (`team_1/` … `team_4/`, шаблон — [`team_project/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_project)) — шість взаємозалежних задач — так, щоб у `main` пройшло `python check.py all`. Інструкція — у розділі [«Практика»](#practice).
+**Задача розділу.** Командою з 4–6 людей зібрати проєкт [`team_project/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_project) — шість взаємозалежних задач — так, щоб у `main` пройшло `python check.py all`. Інструкція — у розділі [«Практика»](#practice).
 
 **Ноутбук заняття:** [Відкрити вправи в Colab](https://colab.research.google.com/github/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/blob/main/module_1/lessons/lesson_16_git_github_system/note_lesson_16_git_github_system_student.ipynb){ .md-button .md-button--primary } [Переглянути розв’язки](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/blob/main/module_1/lessons/lesson_16_git_github_system/note_lesson_16_git_github_system.ipynb){ .solutions-link }
 
@@ -581,14 +581,14 @@ git merge --no-ff task-4-stats
 
 Команда з 4–6 людей. У маленькій команді хтось бере дві задачі.
 
-1. Чотири команди працюють **прямо в репозиторії курсу** [NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026), кожна у своїй теці: [`team_1/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_1), [`team_2/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_2), [`team_3/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_3), [`team_4/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_4). У кожній уже є шаблон, тести й заглушки. Окремий репозиторій створювати не треба, чужі теки не чіпаємо. Дорожня карта, як запускати перевірки і розбір кожної задачі — у `TEAM.md` своєї теки.
-2. Викладач додає учасників: **Settings → Collaborators → Add people** ([документація GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository)). Кожен приймає запрошення, клонує репозиторій курсу (або робить `git pull`) і переходить у теку своєї команди, наприклад `module_1/lessons/lesson_16_git_github_system/team_2/`.
+1. Команда працює **прямо в репозиторії курсу** [NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026), у теці `module_1/lessons/lesson_16_git_github_system/team_project/`: там уже є шаблон, тести й заглушки. Окремий репозиторій створювати не треба. Дорожня карта команди, як запускати перевірки і розбір кожної задачі — у [`TEAM.md`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/blob/main/module_1/lessons/lesson_16_git_github_system/team_project/TEAM.md).
+2. Викладач додає учасників: **Settings → Collaborators → Add people** ([документація GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository)). Кожен приймає запрошення, клонує репозиторій курсу (або робить `git pull`) і переходить у `module_1/lessons/lesson_16_git_github_system/team_project/`.
 3. Команда розподіляє задачі 1–6. Кожен:
-    - `git switch main` і `git pull`, потім `git switch -c teamK-task-N-назва` (K — номер команди: гілки всіх команд в одному репозиторії);
+    - `git switch main` і `git pull`, потім `git switch -c task-N-назва`;
     - читає контракт у докстрінгах свого файлу, пише код;
     - `python check.py N` — поки всі тести не `OK`;
     - дописує свій рядок у `TEAM.md`;
-    - `git add` лише свої файли, `git commit` з добрим повідомленням, `git push -u origin teamK-task-N-назва`;
+    - `git add` лише свої файли, `git commit` з добрим повідомленням, `git push -u origin task-N-назва`;
     - відкриває PR у `main` репозиторію курсу.
 4. Кожен PR переглядає інша людина: чи дотримано контракту, чи зрозумілий код, чи немає зайвих файлів. Merge — лише після схвалення.
 5. Конфлікт у `TEAM.md` розв'язує автор PR: `git merge main` у своїй гілці, чотири кроки, `git push`.
@@ -600,7 +600,7 @@ git merge --no-ff task-4-stats
 
 — останній рядок `python check.py all`, а `python main.py kasa_2024_07.txt` друкує звіт, як на початку уроку.
 
-**Що надіслати викладачеві:** посилання на свої PR у [репозиторії курсу](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/pulls). Там має бути видно шість PR вашої команди, кожен від своєї людини, з рев'ю.
+**Що надіслати викладачеві:** посилання на свої PR у [репозиторії курсу](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/pulls). Там має бути видно шість PR, кожен від своєї людини, з рев'ю.
 
 ### Знайди помилку
 

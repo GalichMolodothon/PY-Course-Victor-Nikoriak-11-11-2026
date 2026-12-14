@@ -1,7 +1,5 @@
 # Командний проєкт: дорожня карта
 
-> **Це еталонна тека-шаблон** (з неї бере файли ноутбук уроку). Команди в ній не працюють: кожна має свою копію `team_1/` … `team_4/`, де `N` уже замінено на номер команди.
-
 Цей файл — дві речі одночасно:
 
 1. **Інструкція** — що робить команда, у якому порядку, як усе запускати і що саме треба написати в кожній з шести задач.
@@ -150,7 +148,7 @@ sequenceDiagram
 Усі команди виконуються **в терміналі, з кореня проєкту** — з теки, де лежать `check.py` і `main.py`. Інакше Python не знайде `models.py` і `tests/`.
 
 ```bash
-cd PY-Course-Victor-Nikoriak-11-11-2026/module_1/lessons/lesson_16_git_github_system/team_N
+cd PY-Course-Victor-Nikoriak-11-11-2026/module_1/lessons/lesson_16_git_github_system/team_project
 python --version         # потрібен Python 3.10+
 ls                       # мають бути check.py, main.py, models.py, tests/ …
 ```
@@ -313,7 +311,7 @@ flowchart TD
         A4 --> A5["Розподілити задачі"]
     end
     subgraph E1["Етап 1 · кожен паралельно"]
-        B1["git clone або git pull"] --> B2["git switch -c teamN-task-N-…"]
+        B1["git clone або git pull"] --> B2["git switch -c task-N-…"]
         B2 --> B3["Код за контрактом"]
         B3 --> B4{"python check.py N<br/>усе OK?"}
         B4 -- ні --> B3
@@ -342,20 +340,9 @@ flowchart TD
 
 **Навіщо:** у всіх має бути **один** спільний репозиторій з однаковим стартом: шаблоном, тестами й заглушками. Від цього коміту кожен відгалузиться.
 
-Окремий репозиторій створювати не треба: усі **чотири команди** працюють **прямо в репозиторії курсу [NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026)**. Гілки й Pull Request-и відкриваються саме там.
+Окремий репозиторій створювати не треба: команда працює **прямо в репозиторії курсу [NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026)**, у теці `module_1/lessons/lesson_16_git_github_system/team_project/`. Гілки й Pull Request-и відкриваються саме там.
 
-У теці уроку для кожної команди є своя копія проєкту: `team_1/`, `team_2/`, `team_3/`, `team_4/`. Ваша тека — **`team_N/`**. У ній ви працюєте, а чужі теки не чіпаєте. Тоді PR різних команд ніколи не конфліктують.
-
-| Команда | Тека | Початок назви гілки |
-|---|---|---|
-| 1 | [`team_1/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_1) | `team1-` |
-| 2 | [`team_2/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_2) | `team2-` |
-| 3 | [`team_3/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_3) | `team3-` |
-| 4 | [`team_4/`](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/tree/main/module_1/lessons/lesson_16_git_github_system/team_4) | `team4-` |
-
-Гілки всіх команд лежать в одному репозиторії, тому назва гілки **починається з номера команди**: `teamN-task-3-loading`. Інакше задача 3 команди 1 і задача 3 команди 2 отримали б одну й ту саму гілку.
-
-1. Викладач додає учасників усіх команд: **Settings → Collaborators → Add people**.
+1. Викладач додає учасників команди: **Settings → Collaborators → Add people**.
 2. Кожен **приймає запрошення** (лист на пошту або сповіщення на GitHub), інакше `git push` поверне `Permission denied`.
 3. Команда розподіляє задачі й рецензентів. Простий спосіб — по колу: автор задачі N переглядає PR задачі N+1, автор задачі 6 — задачі 1.
 4. У `main` **напряму нічого не пушимо**: кожна зміна потрапляє туди лише через PR.
@@ -368,12 +355,12 @@ flowchart TD
 
 ```bash
 git clone https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026.git   # один раз; якщо вже клонував — git switch main і git pull
-cd PY-Course-Victor-Nikoriak-11-11-2026/module_1/lessons/lesson_16_git_github_system/team_N
+cd PY-Course-Victor-Nikoriak-11-11-2026/module_1/lessons/lesson_16_git_github_system/team_project
 python check.py                  # таблиця: усе ⏳ — це нормально, ще ніхто нічого не зробив
-git switch -c teamN-task-3-loading     # своя гілка: teamN-task-НОМЕР-файл (N — номер команди)
+git switch -c task-3-loading     # своя гілка: task-НОМЕР-файл
 ```
 
-Назви гілок: `teamN-task-1-rules`, `teamN-task-2-parsing`, `teamN-task-3-loading`, `teamN-task-4-stats`, `teamN-task-5-report`, `teamN-task-6-output`.
+Назви гілок: `task-1-rules`, `task-2-parsing`, `task-3-loading`, `task-4-stats`, `task-5-report`, `task-6-output`.
 
 Далі — цикл, доки тести не стануть зеленими:
 
@@ -389,21 +376,21 @@ python check.py 3                # лише тести твоєї задачі
 git status --short               # мають бути змінені рівно 2 файли: твій .py і TEAM.md
 git add loading.py TEAM.md       # не "git add ." — так легко захопити зайве
 git commit -m "Задача 3: read_lines і load_orders"
-git push -u origin teamN-task-3-loading
+git push -u origin task-3-loading
 ```
 
 ### Етап 2 — Pull Request і рев'ю
 
 **Навіщо PR:** це запит «візьміть мої зміни в `main`», і поки його не прийняли, ще одна людина може подивитися код. Рев'ю ловить те, чого тести не бачать: незрозумілі імена, зайві `print`, змінені чужі файли.
 
-1. Після `git push` GitHub покаже кнопку **Compare & pull request**. Base — `main`, compare — твоя гілка. У назві — номер команди й задачі (наприклад, «Команда N · задача 3»), в описі — що зроблено і що `python check.py N` проходить. Покроково — [у книзі: Pull Request](https://nikoriakviktor.github.io/PY-Course-Victor-Nikoriak-11-11-2026/00_getting_started/github/pull_request/).
+1. Після `git push` GitHub покаже кнопку **Compare & pull request**. Base — `main`, compare — твоя гілка. У назві — номер задачі, в описі — що зроблено і що `python check.py N` проходить. Покроково — [у книзі: Pull Request](https://nikoriakviktor.github.io/PY-Course-Victor-Nikoriak-11-11-2026/00_getting_started/github/pull_request/).
 2. Рецензент перевіряє за чеклистом:
-   - [ ] у вкладці **Files changed** рівно два файли, обидва у вашій теці `team_N/`: свій `.py` і `TEAM.md`;
+   - [ ] у вкладці **Files changed** рівно два файли, обидва в `team_project/`: свій `.py` і `TEAM.md`;
    - [ ] у `TEAM.md` додано один рядок у кінець, решта не змінена;
    - [ ] тести проходять у нього локально:
      ```bash
      git fetch
-     git switch teamN-task-3-loading
+     git switch task-3-loading
      python check.py 3
      ```
    - [ ] функції **повертають** результат (`return`), а не друкують його;
@@ -428,10 +415,10 @@ sequenceDiagram
     participant G as GitHub
     actor R as Рецензент
     A->>L: git switch main, git pull
-    A->>L: git switch -c teamN-task-3-loading
+    A->>L: git switch -c task-3-loading
     A->>L: пише loading.py, python check.py 3
     A->>L: рядок у TEAM.md, git add, git commit
-    L->>G: git push -u origin teamN-task-3-loading
+    L->>G: git push -u origin task-3-loading
     A->>G: Compare and pull request
     G->>R: новий PR
     R->>G: Files changed, коментар або Approve
@@ -444,32 +431,32 @@ sequenceDiagram
 ```mermaid
 gitGraph
     commit id: "шаблон"
-    branch teamN-task-1-rules
+    branch task-1-rules
     checkout main
-    branch teamN-task-2-parsing
+    branch task-2-parsing
     checkout main
-    branch teamN-task-3-loading
+    branch task-3-loading
     checkout main
-    branch teamN-task-4-stats
-    checkout teamN-task-1-rules
+    branch task-4-stats
+    checkout task-1-rules
     commit id: "задача 1"
-    checkout teamN-task-2-parsing
+    checkout task-2-parsing
     commit id: "задача 2"
-    checkout teamN-task-3-loading
+    checkout task-3-loading
     commit id: "задача 3"
-    checkout teamN-task-4-stats
+    checkout task-4-stats
     commit id: "задача 4"
     checkout main
-    merge teamN-task-1-rules id: "PR 1"
-    merge teamN-task-2-parsing id: "PR 2"
-    checkout teamN-task-3-loading
+    merge task-1-rules id: "PR 1"
+    merge task-2-parsing id: "PR 2"
+    checkout task-3-loading
     merge main id: "main у гілку 3"
     checkout main
-    merge teamN-task-3-loading id: "PR 3"
-    checkout teamN-task-4-stats
+    merge task-3-loading id: "PR 3"
+    checkout task-4-stats
     merge main id: "main у гілку 4"
     checkout main
-    merge teamN-task-4-stats id: "PR 4"
+    merge task-4-stats id: "PR 4"
 ```
 
 Чому гілки 3 і 4 підтягують `main` перед злиттям? Бо всі дописали рядок у кінець `TEAM.md` — **в одне й те саме місце**. Python-файли зливаються самі (кожен змінювала одна людина), а `TEAM.md` конфліктує. Це нормально і розв'язується за хвилину.
@@ -888,7 +875,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    A["git switch main · git pull"] --> B["git switch teamN-task-N-…"]
+    A["git switch main · git pull"] --> B["git switch task-N-…"]
     B --> C["git merge main"]
     C --> D{"git status --short:<br/>є UU?"}
     D -- ні --> P["git push"]
@@ -910,7 +897,7 @@ flowchart TD
 |---|---|
 | `git push` → `rejected … fetch first` | Хтось уже запушив у цю гілку. `git pull`, потім знову `git push`. |
 | `git push` → `Permission denied` | Не прийнято запрошення в Collaborators. Перевір пошту / сповіщення GitHub. |
-| Закомітив у `main` замість своєї гілки (ще не запушив) | `git switch -c teamN-task-N-…` — гілка створиться з цим комітом. Потім `git switch main` і `git reset --hard origin/main`, щоб `main` знову збігався з GitHub. |
+| Закомітив у `main` замість своєї гілки (ще не запушив) | `git switch -c task-N-…` — гілка створиться з цим комітом. Потім `git switch main` і `git reset --hard origin/main`, щоб `main` знову збігався з GitHub. |
 | `git status` показує чужі файли або `__pycache__/` | Не додавай їх: `git add` лише двох своїх файлів. `__pycache__/` має ігнорувати `.gitignore` — перевір `git check-ignore -v __pycache__`. |
 | У коміт потрапив `report.json` | `git rm --cached report.json` і коміт — [урок 16, вправа 4](https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/blob/main/module_1/lessons/lesson_16_git_github_system/note_lesson_16_git_github_system_student.ipynb). |
 | `check.py N` пише `ще не зроблено` для **чужої** функції | У тебе стара версія тестів. `git pull` у `main` і `git merge main` у свою гілку. |
