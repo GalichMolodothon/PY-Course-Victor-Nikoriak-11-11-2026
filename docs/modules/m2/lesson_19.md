@@ -131,6 +131,51 @@ fares = [d.fare for d in deliveries]
 districts = [d.district for d in deliveries]
 ```
 
+### Функціональна парадигма: що змінюється в мисленні
+
+**Задача:** скільки коштують усі дорогі доставки (від 200 грн), якщо до кожної додати збір 20 грн?
+
+**Імперативно** (як у модулі 1) — описуємо *як*: лічильник, цикл, умова, зміна змінної на кожному кроці:
+
+```python
+expensive_sum = 0
+for fare in fares:
+    if fare >= 200:
+        expensive_sum += fare + 20
+print(expensive_sum)
+```
+
+```text
+540
+```
+
+**Декларативно (функціонально)** — описуємо *що*: «відбери дорогі → додай збір → підсумуй». Жодна змінна не змінюється, кожна частина — окрема функція:
+
+```python
+print(sum(map(lambda fare: fare + 20, filter(lambda fare: fare >= 200, fares))))
+print(sum(fare + 20 for fare in fares if fare >= 200))      # те саме, по-пайтонівськи
+```
+
+```text
+540
+540
+```
+
+Результат однаковий. Різниця в тому, **як думаєш**. Функціональна парадигма тримається на кількох ідеях, і кожну з них ми зустрінемо в уроці:
+
+| Ідея | Що означає | Де в уроці |
+|---|---|---|
+| Функції — об'єкти першого класу | функцію можна покласти в змінну, список, словник, передати й повернути | «Функція — це об'єкт» |
+| Функції вищого порядку | функція приймає або повертає іншу функцію | `key=`, `map`, `filter`, callback, фабрика |
+| Декларативність | кажеш *що* зробити, а не *як*: без лічильників і `append` | цей розділ |
+| Чисті функції | той самий вхід → той самий вихід, без побічних ефектів | «Кроки мають бути чистими», «Чисте ядро» |
+| Незмінність | не змінюй дані — створи нові (`{**order, "total": ...}`) | конвеєр |
+| Композиція | велика обробка = ланцюжок маленьких функцій | конвеєр, `pipe` |
+| Часткове застосування | налаштувати функцію заздалегідь, решту аргументів дати потім | `partial` |
+| Лінивість | обчислювати елемент лише тоді, коли він потрібен | `map`, `filter`, `zip`, лінивий конвеєр |
+
+Python — **мультипарадигмова** мова: функціональний стиль беремо там, де він читається краще, а не скрізь. Comprehension зазвичай зрозуміліший за `map` + `lambda`; цикл `for` — за `reduce` зі складною `lambda`. Мета — не «без циклів будь-що», а маленькі функції, які легко перевірити й скласти докупи.
+
 ### key=: за чим порівнювати
 
 **Задача:** відсортувати доставки від дешевшої до дорожчої. `sorted` уміє порівнювати числа й рядки, але не знає, як порівнювати доставки. Дамо йому **функцію-ключ**: «для кожної доставки обчисли ось це число — і порівнюй числа». Щоб побачити, коли `sorted` її викликає, функція друкує кожен свій виклик:
@@ -261,6 +306,102 @@ print([label(fare) for fare in fares])
 
 !!! tip "Коли lambda, а коли def"
     `lambda` — для короткої функції, яку **одразу передаєш**: `key=`, `map`, `filter`. Якщо хочеш дати їй ім'я (`fare_of = lambda ...`), пиши `def`: буде нормальне `__name__`, докстрінг і зрозумілий traceback. Так радить і [PEP 8](https://peps.python.org/pep-0008/#programming-recommendations). `lambda fare: return fare + 20` — `SyntaxError`, бо `return` — інструкція, а не вираз.
+
+#### Ще про lambda: де вона трапляється в реальному коді
+
+**Ключ-кортеж у `lambda`.** Район за абеткою, а в межах району — від **дорожчої**. Мінус перед числом перевертає порядок лише для цього поля (для рядка так не можна — там допоможе `reverse=True` або два сортування):
+
+```python
+for d in sorted(deliveries, key=lambda d: (d.district, -d.fare)):
+    print(d.district, d.fare)
+```
+
+```text
+Оболонь 270
+Оболонь 230
+Печерськ 150
+Поділ 180
+```
+
+**`lambda` над словником.** Найприбутковіший район і рейтинг районів. `dict.items()` дає пари `(ключ, значення)`, тому `item[1]` — це сума:
+
+```python
+revenue = {"Оболонь": 500, "Поділ": 180, "Печерськ": 150}
+print(max(revenue, key=lambda district: revenue[district]))      # те саме, що key=revenue.get
+print(sorted(revenue.items(), key=lambda item: item[1], reverse=True))
+```
+
+```text
+Оболонь
+[('Оболонь', 500), ('Поділ', 180), ('Печерськ', 150)]
+```
+
+**`lambda` як значення словника.** Маленька таблиця правил: район → як рахувати доставку. Для невідомого району `.get` повертає правило за замовчуванням — теж `lambda`. Це словник команд з розділу нижче в мініатюрі:
+
+```python
+FEE_RULES = {
+    "Поділ": lambda bill: bill + 60,
+    "Оболонь": lambda bill: bill + 80,
+    "Печерськ": lambda bill: bill + 90 if bill < 500 else bill,   # від 500 грн — доставка безкоштовна
+}
+default_rule = lambda bill: bill + 100
+
+for district, bill in [("Поділ", 300), ("Печерськ", 600), ("Троєщина", 300)]:
+    print(district, FEE_RULES.get(district, default_rule)(bill))
+```
+
+```text
+Поділ 360
+Печерськ 600
+Троєщина 400
+```
+
+**Зайва `lambda`.** Якщо `lambda` лише передає свій аргумент іншій функції, передай саму функцію:
+
+```python
+print(list(map(lambda fare: str(fare), fares)))     # зайва обгортка
+print(list(map(str, fares)))                        # те саме, коротше
+print(sorted(districts, key=lambda name: len(name)) == sorted(districts, key=len))
+```
+
+```text
+['230', '180', '270', '150']
+['230', '180', '270', '150']
+True
+```
+
+**`lambda` бере значення змінної в момент виклику, а не створення.** Спершу спрогнозуй, що надрукує:
+
+```python
+extra = 60
+add_extra = lambda bill: bill + extra
+extra = 100
+print(add_extra(500))
+```
+
+??? question "Відповідь"
+    `600`. Тіло `lambda` виконується лише під час виклику, і тоді `extra` вже `100`. Та сама причина, що й у пастці «функції в циклі» нижче. Зафіксувати значення **зараз** можна параметром за замовчуванням: `lambda bill, extra=extra: bill + extra` — або через `partial`.
+
+**`lambda`, що повертає `lambda`** — фабрика в один рядок. Працює, але читається важко; фабрики через `def` — нижче, у розділі «Функція, що створює функції»:
+
+```python
+make_discount_l = lambda percent: lambda bill: bill * (100 - percent) / 100
+summer10_l = make_discount_l(10)
+print(summer10_l(540.0))
+```
+
+```text
+486.0
+```
+
+**Спробуй сам.** `driver_totals = {"D-3": 500, "D-1": 180, "D-2": 150}`. Одним рядком кожне: (1) номери доставок, відсортованих за водієм, а в межах водія — від дешевшої; (2) пара `(водій, сума)` з найбільшою сумою; (3) **список** районів з `districts`, довших за 5 літер.
+
+??? success "Розв'язок"
+    ```python
+    [d.order_id for d in sorted(deliveries, key=lambda d: (d.driver, d.fare))]   # [2, 4, 1, 3]
+    max(driver_totals.items(), key=lambda item: item[1])                        # ('D-3', 500)
+    list(filter(lambda name: len(name) > 5, districts))                         # ['Оболонь', 'Оболонь', 'Печерськ']
+    ```
 
 ### map: застосувати функцію до кожного
 
@@ -470,6 +611,99 @@ print(ids, names)
 
 У третьому прийомі `*rows` розпаковує список в окремі аргументи, як `*args` з [уроку 8](../m1/lesson_08.md): `zip((1, "D-3"), (2, "D-1"), (3, "D-3"))`. Перші елементи → `(1, 2, 3)`, другі → `('D-3', 'D-1', 'D-3')`.
 
+#### Ще про zip
+
+**Пастка: `dict(zip(...))` з повторами.** Районів у `districts` чотири. Скільки ключів буде в словнику?
+
+```python
+print(dict(zip(districts, fares)))
+```
+
+```text
+{'Оболонь': 270, 'Поділ': 180, 'Печерськ': 150}
+```
+
+Три: `Оболонь` трапляється двічі, і друга пара **перезаписує** першу (`270` замість `230`). `dict(zip(...))` годиться лише для унікальних ключів. Якщо треба зібрати всі значення — накопичуй:
+
+```python
+revenue_by_district = {}
+for district, fare in zip(districts, fares):
+    revenue_by_district[district] = revenue_by_district.get(district, 0) + fare
+print(revenue_by_district)
+```
+
+```text
+{'Оболонь': 500, 'Поділ': 180, 'Печерськ': 150}
+```
+
+**План і факт.** `zip` + comprehension з умовою: які замовлення доїхали пізніше, ніж обіцяли, і на скільки хвилин відхилення:
+
+```python
+planned = [30, 25, 40, 20]      # хвилин за планом
+actual = [28, 35, 41, 20]       # хвилин фактично
+
+late = [order_id for order_id, plan, fact in zip(order_ids, planned, actual) if fact > plan]
+print(late)
+print([fact - plan for plan, fact in zip(planned, actual)])
+```
+
+```text
+[2, 3]
+[-2, 10, 1, 0]
+```
+
+**`enumerate` — це `zip` з лічильником.** Місце в рейтингу доставок від найдорожчої:
+
+```python
+for place, d in enumerate(sorted(deliveries, key=lambda d: d.fare, reverse=True), start=1):
+    print(place, d.order_id, d.fare)
+
+print(list(enumerate(["D-3", "D-1"], start=1)) == list(zip(range(1, 3), ["D-3", "D-1"])))
+```
+
+```text
+1 3 270
+2 1 230
+3 2 180
+4 4 150
+True
+```
+
+**Коли різна довжина — норма.** Оцінку ставлять не всі клієнти. `itertools.zip_longest` не обрізає, а доповнює коротший список значенням `fillvalue`:
+
+```python
+from itertools import zip_longest
+
+for order_id, rating in zip_longest(order_ids, ratings, fillvalue="немає оцінки"):
+    print(order_id, rating)
+```
+
+```text
+1 5
+2 4
+3 5
+4 немає оцінки
+```
+
+| Що потрібно | Інструмент |
+|---|---|
+| Пройтися кількома списками разом | `zip(a, b)` |
+| Довжини **мусять** збігатися | `zip(a, b, strict=True)` → `ValueError` |
+| Різна довжина — норма, нічого не губити | `itertools.zip_longest(a, b, fillvalue=...)` |
+| Номер разом з елементом | `enumerate(items, start=1)` |
+| Рядки → стовпці | `zip(*rows)` |
+
+**Спробуй сам.** `driver_names = ["Іра", "Тарас", "Оксана"]`, `callsigns = ["D-1", "D-2", "D-3"]`, `shift_hours = [8, 6, 10]`. Побудуй: (1) словник «позивний → ім'я»; (2) позивні водіїв зі зміною довшою за 8 годин; (3) рядки `"1. Іра (D-1)"`, `"2. Тарас (D-2)"`, ….
+
+??? success "Розв'язок"
+    ```python
+    dict(zip(callsigns, driver_names))                        # {'D-1': 'Іра', 'D-2': 'Тарас', 'D-3': 'Оксана'}
+    [c for c, hours in zip(callsigns, shift_hours) if hours > 8]   # ['D-3']
+    [f"{place}. {name} ({c})"
+     for place, (name, c) in enumerate(zip(driver_names, callsigns), start=1)]
+    # ['1. Іра (D-1)', '2. Тарас (D-2)', '3. Оксана (D-3)']
+    ```
+
 ### any і all: питання «так/ні» до всієї послідовності
 
 **Задача:** чи є хоч одна доставка на Поділ? Чи всі доставки дорожчі за 100 грн?
@@ -611,6 +845,8 @@ TypeError: reduce() of empty iterable with no initial value
 | Фабрика + замикання | функції-близнюки `apply_summer10`, `apply_student15` | функція створює функцію, а та пам'ятає параметри |
 | Конвеєр | ціна проходить кілька кроків | список функцій, вихід кроку — вхід наступного |
 | `partial`, каррінг | фабрика заради одного зафіксованого аргументу | `partial(discount, 10)` — готова фабрика |
+| Композиція | потрібна одна функція з кількох кроків | `pipe(f, g, h)` повертає функцію |
+| `partial` у конвеєрі | кроку потрібен довідник, а конвеєр дає лише `order` | `partial(apply_promo, promos=PROMOS)` — впровадження залежностей |
 | Лінивий конвеєр | мільйон доставок не влазить у списки | генератори, `map`, `filter` — по одному елементу |
 | Декоратор | додати лог чи перевірку, не змінюючи функцію | функція-обгортка з фабрики |
 | Мемоїзація | повільний сервіс карт питають про той самий район | `@lru_cache` пам'ятає результати чистої функції |
@@ -699,6 +935,107 @@ print(sent)
 ```
 
 `sent.append` — теж функція: метод конкретного списку. Передаємо його без дужок, і `dispatch` викликає його як будь-який інший `notify`.
+
+### Callback у вбудованих функціях
+
+Ти вже користувався callback-ами, не знаючи назви: кожна функція з `key=`, `map`, `filter` отримує функцію і **сама** викликає її для кожного елемента. Готова функція (`len`, `str.upper`), `lambda` чи твоя `def` — для неї все одно, аби це був callable. Усі приклади — на тих самих даних:
+
+```python
+words = ["banana", "fig", "apple", "date"]
+```
+
+**`sorted`, `min`, `max` — callback у `key=`: «за чим порівнювати».** Повертаються самі слова, а не довжини:
+
+```python
+sorted(words, key=len)                  # ['fig', 'date', 'apple', 'banana']
+sorted(words, key=lambda w: w[-1])      # ['banana', 'apple', 'date', 'fig'] — за останньою літерою
+sorted(["Banana", "apple", "Cherry"])                   # ['Banana', 'Cherry', 'apple']
+sorted(["Banana", "apple", "Cherry"], key=str.lower)    # ['apple', 'Banana', 'Cherry']
+min(words, key=len), max(words, key=len)                # ('fig', 'banana')
+```
+
+**`map` — callback, що перетворює кожен елемент:**
+
+```python
+list(map(len, words))                   # [6, 3, 5, 4]
+list(map(str.upper, words))             # ['BANANA', 'FIG', 'APPLE', 'DATE']
+list(map(lambda w: w[0], words))        # ['b', 'f', 'a', 'd']
+list(map(lambda p, q: p * q, [100, 250, 80], [2, 1, 5]))   # [200, 250, 400] — два списки, два параметри
+```
+
+**`filter` — callback-предикат: що лишити.** `None` замість функції — лишити істинні:
+
+```python
+list(filter(lambda w: len(w) > 3, words))              # ['banana', 'apple', 'date']
+list(filter(str.isdigit, ["12", "x", "7", ""]))        # ['12', '7']
+list(filter(None, ["fig", "", None, "date", 0]))       # ['fig', 'date']
+```
+
+**`any`, `all` — предикат для кожного елемента, відповідь одна:**
+
+```python
+any(len(w) > 5 for w in words)          # True
+all(w.islower() for w in words)         # True
+```
+
+**`zip` сам callback не приймає, але працює в парі з ними:**
+
+```python
+pairs = list(zip(words, map(len, words)))       # [('banana', 6), ('fig', 3), ('apple', 5), ('date', 4)]
+sorted(pairs, key=lambda pair: pair[1], reverse=True)
+# [('banana', 6), ('apple', 5), ('date', 4), ('fig', 3)]
+dict(zip(words, map(len, words)))               # {'banana': 6, 'fig': 3, 'apple': 5, 'date': 4}
+[w for w, n in zip(words, map(len, words)) if n % 2 == 0]   # ['banana', 'date']
+```
+
+**`reduce` — callback, що згортає все в одне значення:**
+
+```python
+from functools import reduce
+
+reduce(lambda acc, w: acc + len(w), words, 0)                       # 18
+reduce(lambda best, w: w if len(w) > len(best) else best, words)    # 'banana'
+```
+
+**`itertools` — ще функції з callback.** `groupby` групує за `key=` (дані спершу відсортуй тим самим ключем!), `takewhile` / `dropwhile` беруть чи пропускають, поки предикат істинний:
+
+```python
+from itertools import groupby, takewhile, dropwhile
+
+for length, group in groupby(sorted(words, key=len), key=len):
+    print(length, list(group))          # 3 ['fig'] / 4 ['date'] / 5 ['apple'] / 6 ['banana']
+
+nums = [3, 8, 12, 4, 20]
+list(takewhile(lambda n: n < 10, nums))     # [3, 8]
+list(dropwhile(lambda n: n < 10, nums))     # [12, 4, 20]
+```
+
+**Готові callback-и замість `lambda`:** `operator.itemgetter` і `partial` (детально — нижче):
+
+```python
+from operator import itemgetter
+from functools import partial
+
+sorted(pairs, key=itemgetter(1))        # те саме, що key=lambda pair: pair[1]
+
+
+def longer_than(limit, word):
+    return len(word) > limit
+
+list(filter(partial(longer_than, 4), words))    # ['banana', 'apple']
+```
+
+| Функція | Роль callback | Скільки аргументів отримує callback | Що повертає функція |
+|---|---|---|---|
+| `sorted` / `min` / `max` | `key=` — за чим порівнювати | 1 | список / один елемент |
+| `map(f, a, b…)` | перетворити кожен елемент | стільки, скільки послідовностей | ледачий ітератор |
+| `filter(f, a)` | предикат: лишити чи ні | 1 | ледачий ітератор |
+| `any` / `all` | предикат (через генератор) | — | `True` / `False` |
+| `reduce(f, a, поч)` | згорнути: накопичене + наступний | 2 | одне значення |
+| `groupby(a, key=f)` | за чим групувати | 1 | пари (ключ, група) |
+| `takewhile` / `dropwhile` | предикат: доки брати / пропускати | 1 | ледачий ітератор |
+
+Callback — лише перший крок. Ті самі «функції як значення» тримають і решту патернів уроку: фабрика **створює** callback з налаштуванням, `partial` **налаштовує** готову функцію під callback одного аргументу, декоратор **обгортає** функцію, конвеєр **з'єднує** callback-и в потік, а найкращі callback-и — **чисті** функції: їх безпечно викликати будь-коли й скільки завгодно.
 
 ## Функція, що створює функції
 
@@ -842,7 +1179,7 @@ print(other(), new_order_id())
 
 ### partial: фабрика, яку не треба писати
 
-Часто загальна функція вже є, а потрібна її «налаштована» версія з частиною зафіксованих аргументів. Це **часткове застосування** (partial application). `functools.partial(функція, аргументи…)` повертає нову функцію, у якій ці аргументи вже підставлені:
+Часто загальна функція вже є, а потрібна її «налаштована» версія з частиною зафіксованих аргументів. Це **часткове застосування** (partial application). `functools.partial(функція, аргументи…)` повертає нову функцію, у якій ці аргументи вже підставлені. Образ: кавомашина питає «який напій?» і «яка порція?»; `partial` — кнопка «еспресо»: напій вибрано наперед, лишилося сказати лише порцію.
 
 ```python
 from functools import partial
@@ -863,6 +1200,56 @@ print([d.order_id for d in expensive_first(deliveries)])
 486.0 486.0
 [3, 1, 2, 4]
 ```
+
+**`partial` нічого не обчислює під час створення.** Він лише запам'ятовує функцію і зафіксовані аргументи (`.func`, `.args`, `.keywords`). Розрахунок — пізніше, коли новий об'єкт викличуть:
+
+```python
+def loud_discount(percent, bill):
+    print(f"  рахую: {bill} мінус {percent} %")
+    return round(bill * (100 - percent) / 100, 2)
+
+
+promo10 = partial(loud_discount, 10)      # тут нічого не друкується
+print("partial створено:", type(promo10).__name__, callable(promo10))
+print(promo10(540.0))
+```
+
+```text
+partial створено: partial True
+  рахую: 540.0 мінус 10 %
+486.0
+```
+
+**`partial` — не магія.** Те саме можна написати через `def` або `lambda`; `partial` просто коротший і не вигадує нового імені:
+
+```python
+def summer10_def(bill):
+    return discount(10, bill)
+
+
+summer10_lambda = lambda bill: discount(10, bill)
+print(summer10_p(540.0), summer10_def(540.0), summer10_lambda(540.0))
+```
+
+```text
+486.0 486.0 486.0
+```
+
+**А ось де `partial` і `lambda` відрізняються.** Відсоток змінили вже після створення обох функцій:
+
+```python
+promo_percent = 10
+by_lambda = lambda bill: discount(promo_percent, bill)    # читає promo_percent під час ВИКЛИКУ
+by_partial = partial(discount, promo_percent)             # запам'ятав 10 під час СТВОРЕННЯ
+promo_percent = 50
+print(by_lambda(540.0), by_partial(540.0))
+```
+
+```text
+270.0 486.0
+```
+
+`lambda` шукає `promo_percent` у момент виклику — там уже `50`. `partial` отримав **значення** `10` у момент створення. Тому `partial` безпечний у циклах і там, де змінна потім змінюється.
 
 Позиційні аргументи `partial` підставляє **зліва**: `partial(discount, 10)(540.0)` — це `discount(10, 540.0)`. Звідси пастка:
 
@@ -931,6 +1318,150 @@ flowchart TD
     class A,B,C step
     class D success
 ```
+
+### Композиція: склеїти кроки в одну функцію
+
+`run_pipeline` одразу **виконує** кроки. А іноді потрібна сама **функція** «знижка → доставка → округлення», щоб передати її далі — у `map`, у callback, у словник. Це **композиція**: з кількох функцій зробити одну:
+
+```python
+def pipe(*steps):
+    """Склеїти кроки в одну функцію: pipe(f, g, h)(x) == h(g(f(x)))."""
+    return lambda value: reduce(lambda acc, step: step(acc), steps, value)
+
+
+price = pipe(PROMO["SUMMER10"], add_fee, to_uah)
+print(type(price).__name__)
+print(price(540.0), run_pipeline(540.0, [PROMO["SUMMER10"], add_fee, to_uah]))
+print(list(map(price, [540.0, 320.0])))
+```
+
+```text
+function
+566 566
+[566, 368]
+```
+
+`pipe` — функція вищого порядку: приймає функції, повертає функцію і нічого не рахує, доки `price` не викличуть. У математиці композицію записують справа наліво: `(f ∘ g)(x) = f(g(x))`; `pipe` читається зліва направо, як конвеєр.
+
+### partial у конвеєрі: дані, конфігурація і впровадження залежностей { #pipeline-partial }
+
+Досі кроки отримували лише ціну. Тепер **замовлення** — словник із сумою, районом і промокодом. А в кроків різні потреби: знижці потрібен **довідник промокодів**, доставці — **тариф**. Проте `run_pipeline` викликає кожен крок **з одним аргументом**: `value = step(value)`.
+
+```python
+PROMOS = {"SUMMER10": 10, "VIP20": 20, "WELCOME5": 5}                    # конфігурація: правила знижок
+
+order = {"total": 540, "district": "Оболонь", "promo": "SUMMER10"}       # дані: приходять під час роботи
+
+
+def validate_order(order):
+    if order["total"] <= 0:
+        raise ValueError("порожнє замовлення")
+    return order
+
+
+def apply_promo(order, promos):
+    code = order.get("promo")
+    if not code:
+        return order
+    if code not in promos:
+        raise ValueError(f"невідомий промокод: {code}")
+    return {**order, "total": order["total"] * (100 - promos[code]) / 100}
+
+
+def add_delivery(order, fee):
+    return {**order, "total": order["total"] + fee}
+
+
+def round_total(order, digits=2):
+    return {**order, "total": round(order["total"], digits)}
+```
+
+Якщо покласти `apply_promo` у конвеєр як є, конвеєр передасть лише `order`, а `promos` узяти нізвідки:
+
+```python
+run_pipeline(order, [validate_order, apply_promo, round_total])
+```
+
+```text
+TypeError: apply_promo() missing 1 required positional argument: 'promos'
+```
+
+`partial` **заздалегідь** підставляє другий аргумент — і всі кроки стають однаковими зовні: «отримай замовлення — поверни замовлення»:
+
+```python
+CHECKOUT = [
+    validate_order,
+    partial(apply_promo, promos=PROMOS),   # довідник знижок зафіксовано
+    partial(add_delivery, fee=80),         # тариф зафіксовано
+    round_total,                           # digits=2 — значення за замовчуванням
+]
+
+print(run_pipeline(order, CHECKOUT))
+```
+
+```text
+{'total': 566.0, 'district': 'Оболонь', 'promo': 'SUMMER10'}
+```
+
+Ми фіксуємо **не знижку 10 %**, а **довідник** знижок. Конкретний промокод кожне замовлення приносить саме:
+
+```python
+orders_today = [
+    {"total": 540, "district": "Оболонь", "promo": "SUMMER10"},
+    {"total": 320, "district": "Поділ", "promo": None},
+    {"total": 980, "district": "Печерськ", "promo": "VIP20"},
+]
+for o in orders_today:
+    print(o["promo"], "->", run_pipeline(o, CHECKOUT)["total"])
+```
+
+```text
+SUMMER10 -> 566.0
+None -> 400
+VIP20 -> 864.0
+```
+
+**Інша конфігурація — той самий код.** Узимку діють інші промокоди. Функції не змінюються, змінюється лише те, що ми «вставили» через `partial`. У реальній системі `PROMOS` прийде з бази даних чи файлу налаштувань — конвеєр переписувати не доведеться:
+
+```python
+WINTER_PROMOS = {"SNOW15": 15}
+WINTER_CHECKOUT = [validate_order, partial(apply_promo, promos=WINTER_PROMOS),
+                   partial(add_delivery, fee=80), round_total]
+
+print(run_pipeline({"total": 540, "district": "Оболонь", "promo": "SNOW15"}, WINTER_CHECKOUT)["total"])
+```
+
+```text
+539.0
+```
+
+| Поняття | У нашому прикладі |
+|---|---|
+| Дані | `order` — сума, район, промокод; щоразу нові |
+| Конфігурація | `PROMOS`, тариф `80` — правила, що змінюються рідко |
+| `partial` | прив'язує конфігурацію до функції наперед |
+| Конвеєр | передає замовлення по черзі через кроки з одним інтерфейсом `step(order)` |
+
+!!! tip "Впровадження залежностей"
+    `partial` не замінює бізнес-логіку: логіка (`apply_promo`) обробляє дані, що приходять під час роботи, а `partial` лише **налаштовує** функцію наперед. Коли функція отримує те, від чого залежить (довідник, тариф), ззовні, а не бере сама з глобальної змінної, — це **впровадження залежностей** (dependency injection). Таку функцію легко перевірити з тестовим довідником і легко переналаштувати.
+
+**Спробуй сам.** `DISTRICT_FEES = {"Поділ": 60, "Оболонь": 80, "інше": 100}`. Напиши `add_district_fee(order, fees)` — доставка за `order["district"]`, для невідомого району `fees["інше"]` — і збери `CHECKOUT_BY_DISTRICT`: перевірка → промокод → доставка за районом → округлення. Для `orders_today` має вийти `[566.0, 380, 884.0]`.
+
+??? success "Розв'язок"
+    ```python
+    def add_district_fee(order, fees):
+        fee = fees.get(order["district"], fees["інше"])
+        return {**order, "total": order["total"] + fee}
+
+
+    CHECKOUT_BY_DISTRICT = [
+        validate_order,
+        partial(apply_promo, promos=PROMOS),
+        partial(add_district_fee, fees=DISTRICT_FEES),
+        round_total,
+    ]
+    print([run_pipeline(o, CHECKOUT_BY_DISTRICT)["total"] for o in orders_today])   # [566.0, 380, 884.0]
+    ```
 
 ### Лінивий конвеєр: дані йдуть по одному
 
@@ -1388,7 +1919,7 @@ print(sorted(districts, key=len(districts)))
 | `key=` | функція одного аргументу; повертаються самі елементи, не ключі |
 | `lambda` | функція з одного виразу, щоб одразу передати; з іменем — пиши `def` |
 | `map`, `filter` | перетворити кожен / лишити частину; ліниві, одноразові; часто — comprehension |
-| `zip` | зшиває за номером, зупиняється на найкоротшій; `strict=True` |
+| `zip` | зшиває за номером, зупиняється на найкоротшій; `strict=True`, `zip_longest`; `enumerate` — `zip` з лічильником |
 | `any`, `all` | хоч один / кожен; зупиняються рано; `all([])` — `True` |
 | Callback | функція-аргумент, яку викликають у потрібний момент |
 | Фабрика й замикання | функція створює функцію, а та пам'ятає змінні оточення |
@@ -1397,7 +1928,10 @@ print(sorted(districts, key=len(districts)))
 | Конвеєр | список функцій-кроків; порядок — правило; кроки — чисті |
 | Чиста функція | той самий вхід → той самий результат; без побічних ефектів |
 | Чисте ядро | обчислення — чисті функції; `print`, SMS, БД — на краях |
-| `partial` | фіксує аргументи зліва (інші — за іменем); готова фабрика |
+| `partial` | фіксує аргументи зліва (інші — за іменем); значення береться під час створення; готова фабрика |
+| Композиція | `pipe(f, g, h)` — одна функція з кількох кроків |
+| Впровадження залежностей | `partial(apply_promo, promos=PROMOS)`: конфігурація — наперед, дані — під час виклику |
+| Декларативний стиль | кажеш *що* зробити з даними, а не *як*; функціональний стиль — де він читається краще |
 | Лінивий конвеєр | `map` / `filter` / генератори — по одному елементу, без проміжних списків; `islice` |
 | `@lru_cache` | пам'ятає результати; лише чисті функції з хешованими аргументами |
 | `on_success` / `on_error` | два канали замість `try/except` у кожному місці виклику |
@@ -1420,6 +1954,12 @@ print(sorted(districts, key=len(districts)))
 14. Чому лінивий конвеєр не створює проміжних списків? Що робить `islice`?
 15. Чому `@lru_cache` не можна ставити на `night_fee` чи на функцію, що надсилає SMS?
 16. Навіщо `place_order` два callback-и і чому він ловить лише `ValueError`?
+17. Чим декларативний код відрізняється від імперативного? Назви три ідеї функціональної парадигми.
+18. Чому `dict(zip(districts, fares))` дає три ключі, а не чотири? Коли брати `zip_longest`?
+19. `extra` змінили після створення `lambda bill: bill + extra`. Яке значення візьме `lambda`? Як зафіксувати поточне?
+20. Чим `partial(discount, promo_percent)` відрізняється від `lambda bill: discount(promo_percent, bill)`?
+21. Навіщо в `CHECKOUT` писати `partial(apply_promo, promos=PROMOS)`, а не просто `apply_promo`? Що тут дані, а що конфігурація?
+22. Що повертає `pipe(f, g, h)` і чим це відрізняється від `run_pipeline`?
 
 ??? success "Відповіді"
 
@@ -1439,6 +1979,12 @@ print(sorted(districts, key=len(districts)))
     14. Кожен елемент проходить усі кроки, лише тоді береться наступний. `islice` бере перші n і зупиняє весь конвеєр.
     15. Кеш не викликає функцію вдруге: прихований вхід (годинник) більше не читається, а побічний ефект (SMS) не повторюється.
     16. Обчислення не знає, що робити з результатом — це вирішує той, хто викликає. `ValueError` — некоректне замовлення, інші помилки — баги, їх не можна ховати.
+    17. Імперативний описує *як* (лічильники, зміна змінних), декларативний — *що* зробити з даними. Ідеї: функції першого класу, функції вищого порядку, чисті функції, незмінність, композиція, лінивість.
+    18. Ключ `Оболонь` повторюється, друга пара перезаписує першу. `zip_longest` — коли різна довжина нормальна і нічого не можна загубити.
+    19. Нове: тіло `lambda` читає змінну під час виклику. Зафіксувати — `lambda bill, extra=extra: bill + extra` або `partial`.
+    20. `partial` запам'ятовує **значення** під час створення; `lambda` читає змінну під час виклику.
+    21. Конвеєр викликає кроки з одним аргументом; `partial` наперед підставляє довідник. Дані — `order`, конфігурація — `PROMOS` і тариф.
+    22. Нову функцію, яка нічого не рахує, доки її не викличуть; `run_pipeline` виконує кроки одразу й повертає результат.
 
 ### Що далі
 
@@ -1452,6 +1998,6 @@ print(sorted(districts, key=len(districts)))
 - [Sorting Techniques: Key Functions](https://docs.python.org/3/howto/sorting.html#key-functions)
 - Довідник: [lambda-вирази](https://docs.python.org/3/reference/expressions.html#lambda), [перевірка істинності](https://docs.python.org/3/library/stdtypes.html#truth-value-testing), [ітератор](https://docs.python.org/3/glossary.html#term-iterator); туторіал: [розпакування аргументів `*`](https://docs.python.org/3/tutorial/controlflow.html#unpacking-argument-lists)
 - Туторіал: [Lambda Expressions](https://docs.python.org/3/tutorial/controlflow.html#lambda-expressions); довідник: [`nonlocal`](https://docs.python.org/3/reference/simple_stmts.html#the-nonlocal-statement), [правила пошуку імен](https://docs.python.org/3/reference/executionmodel.html#resolution-of-names)
-- Вбудовані функції: [`sorted`](https://docs.python.org/3/library/functions.html#sorted), [`max`](https://docs.python.org/3/library/functions.html#max), [`map`](https://docs.python.org/3/library/functions.html#map), [`filter`](https://docs.python.org/3/library/functions.html#filter), [`zip`](https://docs.python.org/3/library/functions.html#zip), [`any`](https://docs.python.org/3/library/functions.html#any), [`all`](https://docs.python.org/3/library/functions.html#all); [`functools.reduce`](https://docs.python.org/3/library/functools.html#functools.reduce), [`functools.partial`](https://docs.python.org/3/library/functools.html#functools.partial), [`functools.lru_cache`](https://docs.python.org/3/library/functools.html#functools.lru_cache), [`functools.cache`](https://docs.python.org/3/library/functools.html#functools.cache), [`itertools.islice`](https://docs.python.org/3/library/itertools.html#itertools.islice), [`functools.wraps`](https://docs.python.org/3/library/functools.html#functools.wraps)
+- Вбудовані функції: [`sorted`](https://docs.python.org/3/library/functions.html#sorted), [`max`](https://docs.python.org/3/library/functions.html#max), [`map`](https://docs.python.org/3/library/functions.html#map), [`filter`](https://docs.python.org/3/library/functions.html#filter), [`zip`](https://docs.python.org/3/library/functions.html#zip), [`any`](https://docs.python.org/3/library/functions.html#any), [`all`](https://docs.python.org/3/library/functions.html#all); [`functools.reduce`](https://docs.python.org/3/library/functools.html#functools.reduce), [`functools.partial`](https://docs.python.org/3/library/functools.html#functools.partial), [`functools.lru_cache`](https://docs.python.org/3/library/functools.html#functools.lru_cache), [`functools.cache`](https://docs.python.org/3/library/functools.html#functools.cache), [`itertools.islice`](https://docs.python.org/3/library/itertools.html#itertools.islice), [`itertools.zip_longest`](https://docs.python.org/3/library/itertools.html#itertools.zip_longest), [`itertools.groupby`](https://docs.python.org/3/library/itertools.html#itertools.groupby), [`enumerate`](https://docs.python.org/3/library/functions.html#enumerate), [`operator.itemgetter`](https://docs.python.org/3/library/operator.html#operator.itemgetter), [`functools.wraps`](https://docs.python.org/3/library/functools.html#functools.wraps)
 - [Functional Programming HOWTO: модуль functools](https://docs.python.org/3/howto/functional.html#the-functools-module); [`typing.NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple) і [`_replace`](https://docs.python.org/3/library/collections.html#collections.somenamedtuple._replace)
 - Для охочих: MIT 6.0001, [лекція 4 «Decomposition, Abstraction, Functions»](https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/resources/lecture-4-decomposition-abstraction-and-functions/) — функції, специфікації, область видимості, функції як аргументи.
