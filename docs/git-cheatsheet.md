@@ -150,7 +150,7 @@ upstream → repo викладача
 | `git status`      | показує стан репозиторію   |
 | `git branch`      | показує список гілок       |
 | `git switch`      | переключає між гілками     |
-| `git checkout -b` | створює нову гілку         |
+| `git switch -c`   | створює нову гілку і переходить на неї (старий запис — `git checkout -b`) |
 | `git add`         | додає файли до commit      |
 | `git commit`      | зберігає зміни             |
 | `git push`        | відправляє зміни на GitHub |
@@ -225,16 +225,17 @@ git switch main
 
 ---
 
-# 4️⃣ git checkout -b
+# 4️⃣ git switch -c (або git checkout -b)
 
 ```bash
-git checkout -b branch_name
+git switch -c branch_name       # новий запис (Git 2.23+)
+git checkout -b branch_name     # старий запис — те саме
 ```
 
-Створює нову гілку **і одразу переходить у неї**.
+Створює нову гілку **і одразу переходить у неї**. Обидві команди дають однаковий результат; у курсі пишемо `switch -c`, а `checkout -b` треба вміти прочитати в чужих інструкціях. Чому дві команди і чим небезпечний `checkout -- файл` — [урок 16, «Два способи створити гілку»](modules/m1/lesson_16.md#два-способи-створити-гілку-git-switch-c-і-git-checkout-b).
 
 ```
-git checkout -b homework-05
+git switch -c homework-05
 ```
 
 ```mermaid
@@ -338,7 +339,7 @@ B[Local Repository]
 flowchart LR
 
 A[Update main<br>git pull upstream main]
---> B[Create branch<br>git checkout -b homework]
+--> B[Create branch<br>git switch -c homework]
 
 B --> C[Write code]
 

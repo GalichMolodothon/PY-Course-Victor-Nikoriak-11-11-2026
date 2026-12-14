@@ -251,6 +251,51 @@ flowchart TD
 
 Прямокутники — коміти, овали — гілки-вказівники. `main` досі на шаблоні: Оксана й Тарас нічого в ньому не змінили.
 
+### Два способи створити гілку: `git switch -c` і `git checkout -b`
+
+У старих підручниках, на Stack Overflow і в чужих проєктах ту саму дію Оксани часто пишуть інакше:
+
+```bash
+git checkout -b task-1-rules    # старий спосіб: -b — від branch
+git switch -c task-1-rules      # новий спосіб: -c — від create (Git 2.23, 2019 рік)
+```
+
+Результат **однаковий**: Git створює гілку `task-1-rules` на тому коміті, де зараз `HEAD`, і одразу переходить на неї. Файли не копіюються.
+
+**Навіщо тоді дві команди?** `git checkout` — стара універсальна команда, яка робить дві *різні* речі: перемикає гілки і відновлює файли. Залежно від аргументу та сама команда то безпечно переходить на гілку, то мовчки затирає твої незбережені зміни. Тому в Git 2.23 її розділили на дві вужчі:
+
+- `git switch` — лише робота з гілками: перейти, створити;
+- `git restore` — лише файли: скасувати зміни.
+
+`checkout` не видалили і не оголосили застарілою, вона працює й далі. Просто з `switch` і `restore` одразу видно, що саме ти збираєшся зробити, і помилитися важче.
+
+| Що зробити | Старий спосіб (`checkout`) | Новий спосіб |
+|---|---|---|
+| Перейти на гілку | `git checkout main` | `git switch main` |
+| Створити гілку й перейти на неї | `git checkout -b task-1-rules` | `git switch -c task-1-rules` |
+| Повернутися на попередню гілку | `git checkout -` | `git switch -` |
+| Скасувати незакомічені зміни у файлі | `git checkout -- rules.py` | `git restore rules.py` |
+| Скасувати зміни в усіх файлах | `git checkout -- .` | `git restore .` |
+| Переглянути старий коміт | `git checkout a1b2c3d` | `git switch --detach a1b2c3d` |
+
+Без `-c` команда лише **перемикає** на гілку, яка вже існує. Якщо гілки немає, Git відмовить:
+
+```bash
+git switch task-9-typo
+```
+
+```text
+fatal: invalid reference: task-9-typo
+```
+
+!!! danger "`git restore файл` і `git checkout -- файл` знищують зміни"
+    Обидві команди повертають файл до останнього збереженого стану (staging або коміт). Незакомічені правки зникають назавжди: Git їх ніколи не бачив, тож відновити їх нічим. Перед `restore` подивись `git status` і `git diff`.
+
+??? note "Detached HEAD: перегляд старого коміту"
+    `git switch --detach a1b2c3d` (старий запис — `git checkout a1b2c3d`) переводить у стан **detached HEAD**: `HEAD` вказує прямо на коміт, а не на гілку. Подивитися, як проєкт виглядав тоді, можна, але нові коміти тут не належать жодній гілці і легко загубляться. Повернутися — `git switch -`; почати роботу з цього місця — `git switch -c нова-гілка`.
+
+**У курсі пишемо `switch` і `restore`.** А `checkout` треба вміти **прочитати**: у документації й старих проєктах ти зустрічатимеш його постійно. Побачив `git checkout -b x` — це `git switch -c x`; побачив `git checkout -- файл` — це `git restore файл`.
+
 ## Контракт: як працювати, не чекаючи інших
 
 Тарасова `revenue_by_day` викликає Оксанину `day_name`. Якщо Тарас чекатиме, поки Оксана закінчить, команда працюватиме по черзі, а не разом. Щоб працювати паралельно, в кожної функції є **контракт** — докстрінг, який точно описує вхід, вихід і межові випадки. Ось заглушка, яку Тарас отримав у шаблоні:
@@ -592,6 +637,7 @@ git merge --no-ff task-4-stats
 5. Git злив усі PR без конфліктів. Чи означає це, що проєкт працює?
 6. Як Тарас перевіряє задачу 4, якщо задача 1 ще не готова?
 7. Чому `report.json` у `.gitignore`, а `kasa_2024_07.txt` — ні?
+8. Колега в інструкції пише `git checkout -b task-2-parsing`. Що напишеш ти і чи буде різниця в результаті? Навіщо `checkout` розділили на `switch` і `restore`?
 
 ??? success "Відповіді"
 
@@ -602,6 +648,7 @@ git merge --no-ff task-4-stats
     5. Ні. Git порівнює текст, а не сенс. Перевіряє `python check.py all` з інтеграційним тестом.
     6. Тести задачі 4 підставляють заглушку `fake_day_name`, яка знає відповіді для тестових дат. Задача 4 спирається лише на контракт `day_name`.
     7. `report.json` генерує програма, у кожного свій. `kasa_2024_07.txt` — вхідні дані, однакові для всієї команди, без них проєкт не запуститься.
+    8. `git switch -c task-2-parsing` — результат той самий: нова гілка на поточному коміті й перехід на неї. `checkout` робить дві різні речі (гілки і файли), і помилка в аргументі може затерти зміни; `switch` працює лише з гілками, `restore` — лише з файлами.
 
 ### Що далі
 
@@ -612,6 +659,6 @@ git merge --no-ff task-4-stats
 ## Документація і джерела
 
 - Pro Git українською: [книга](https://git-scm.com/book/uk/v2) — розділи 2 (основи: коміти, `.gitignore`) і 3 (гілки та злиття)
-- Довідка Git: [`gitignore`](https://git-scm.com/docs/gitignore), [`git merge`](https://git-scm.com/docs/git-merge), [`git switch`](https://git-scm.com/docs/git-switch)
+- Довідка Git: [`gitignore`](https://git-scm.com/docs/gitignore), [`git merge`](https://git-scm.com/docs/git-merge), [`git switch`](https://git-scm.com/docs/git-switch), [`git restore`](https://git-scm.com/docs/git-restore), [`git checkout`](https://git-scm.com/docs/git-checkout)
 - GitHub Docs: [Pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests), [Resolving a merge conflict on GitHub](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/resolving-a-merge-conflict-on-github)
 - Для охочих: MIT, *The Missing Semester of Your CS Education*, [«Version Control (Git)»](https://missing.csail.mit.edu/2020/version-control/) — модель даних Git знизу вгору: знімки, коміти, вказівники.
