@@ -1,4 +1,4 @@
-# Урок 19. Функції як об'єкти першого класу
+# Урок 19. Функціональне програмування: функції як об'єкти першого класу
 
 Карантин 2020-го минув, а доставка лишилася. Система «Смачно + Таксі» з фінального проєкту модуля 1 працює щодня, і власниця щотижня просить щось нове. Нова команда `drivers`. Промокод `SUMMER10` на літо, `STUDENT15` для студентів, `NIGHT5` для нічних замовлень. Сортувати доставки то за вартістю, то за районом. Надсилати клієнтові SMS, коли водій виїхав, а тепер ще й у Telegram.
 
@@ -10,8 +10,9 @@
 
 **Після уроку ти зможеш:**
 
+- пояснити архітектуру функціонального дизайну (Роберт Мартін, *Functional Design*): дані окремо від поведінки, незмінність, потік даних `Order → Order`, ефекти на краях, SOLID у функціях;
 - зберігати функції в змінних, списках і словниках, будувати словник команд замість ланцюжка `if`;
-- користуватися вбудованими функціями вищого порядку: `sorted` / `min` / `max` з `key=`, `map`, `filter`, `zip`, `any`, `all`, `functools.reduce` — і пояснювати, чому вони ліниві чи зупиняються рано;
+- користуватися вбудованими функціями вищого порядку: `sorted` / `min` / `max` з `key=`, `map`, `filter`, `zip`, `any`, `all`, `functools.reduce` — і пояснювати, чому вони ліниві чи зупиняються рано; накопичувати дані в словнику через `setdefault`, `defaultdict` і `Counter`;
 - писати `lambda` і обирати між `map` / `filter` і comprehension;
 - передавати функцію як аргумент власній функції — зворотні виклики (callback);
 - створювати функції іншою функцією — фабрики й замикання, змінювати захоплену змінну через `nonlocal`; фіксувати аргументи через `functools.partial`;
@@ -38,6 +39,214 @@
     2. Повертає ключ словника з найбільшим значенням: `max` викликає `revenue.get` для кожного ключа і порівнює результати.
     3. Ланцюжком `if command == "add-order" …`, `if command == "import" …` — по одному на кожну команду.
     4. Нічого: генератор вичерпаний, другий цикл не зробить жодного кроку.
+
+## Архітектура уроку: функціональний дизайн
+
+> 📘 **Основа уроку:** Robert C. Martin, **[Functional Design: Principles, Patterns, and Practices](https://www.pearson.com/en-us/subject-catalog/p/functional-design-principles-patterns-and-practices/P200000010857/9780138176396)** (Addison-Wesley, 2023; ISBN 978-0-13-817639-6) — також на [O'Reilly](https://www.oreilly.com/library/view/functional-design-principles/9780138176518/); код прикладів з книги (Clojure): [github.com/unclebob/FunctionalDesign](https://github.com/unclebob/FunctionalDesign).
+
+Функціональне програмування — це **не** `lambda`, `map` і `filter`. Це спосіб **проєктувати програму як потік перетворень даних**: кожна функція виконує одну операцію, дані проходять крізь послідовність таких функцій, а бізнес-логіку можна перевірити окремо від бази даних, мережі й вебфреймворку.
+
+Саме так ставить питання Роберт Мартін (Uncle Bob) у книзі *Functional Design*. Він порівнює звичні об'єктно-орієнтовані рішення на Java з функціональними на Clojure, показує, яку роль добре грає кожен підхід, і переглядає принципи SOLID та патерни проєктування з функціонального погляду. Ми беремо **ідеї** книги й пишемо їх на Python.
+
+**Мета уроку:** перейти від написання окремих функцій до **проєктування системи як потоку перетворень даних**. Інструменти — `key=`, `lambda`, `map`, `partial`, декоратори — з'являтимуться по одному, щоразу як відповідь на конкретну проблему цієї архітектури.
+
+### Ідеї книги і де вони в уроці
+
+| Ідея | Розділ книги | Що це в Python-коді | Де в уроці |
+|---|---|---|---|
+| **Незмінність**: значення не змінюють — створюють нове | 1. Immutability («The Problem with Assignment») | `{**order, "total": ...}`, `NamedTuple`, `tuple` | «Кроки мають бути чистими», «Незмінність» |
+| **Стійкі дані**: нова версія замість зміни старої | 2. Persistent Data | кожен крок конвеєра повертає **нове** замовлення | «`partial` у конвеєрі» |
+| **Лінивість**: рахувати лише тоді, коли потрібно | 4. Laziness | генератори, `map`, `filter`, `islice` | «Лінивий конвеєр» |
+| **Стан** — лише там, де без нього ніяк | 5. Statefulness («When We MUST Mutate») | лічильник з `nonlocal`, кеш, запис у базу — на краях | «`nonlocal`», «Чисте ядро» |
+| **Потік даних** (data flow) | 11. Data Flow | конвеєр `Order → Order` | «Конвеєр з функцій» |
+| **SOLID** у функціональному коді | 12. SOLID | таблиця нижче | «Словник команд», «Конвеєр» |
+| **Тести** без моків | 13. Tests | чисту функцію перевіряють `assert`-ом | «Чисте ядро», вправа 3 |
+| **Патерни** Command, Decorator, Adapter, Abstract Factory | 16. Design Patterns Review | словник команд, декоратор, `partial`, фабрика функцій | розділи 3–6 |
+
+Приклади до кожного розділу книги лежать у [репозиторії](https://github.com/unclebob/FunctionalDesign) окремими теками: [`immutability`](https://github.com/unclebob/FunctionalDesign/tree/main/immutability), [`Statefulness`](https://github.com/unclebob/FunctionalDesign/tree/main/Statefulness), [`srp`](https://github.com/unclebob/FunctionalDesign/tree/main/srp), [`ocp`](https://github.com/unclebob/FunctionalDesign/tree/main/ocp), [`dip`](https://github.com/unclebob/FunctionalDesign/tree/main/dip), [`command`](https://github.com/unclebob/FunctionalDesign/tree/main/command), [`composite-decorator`](https://github.com/unclebob/FunctionalDesign/tree/main/composite-decorator).
+
+### Цільова архітектура: оформлення замовлення
+
+Наскрізний кейс уроку — оформлення замовлення в сервісі доставки:
+
+```python
+order = {"total": 540, "district": "Оболонь", "promo": "SUMMER10"}
+```
+
+Треба отримати остаточну суму з промокодом і доставкою. Головна вимога: **правила знижок і тарифів не зашиті в алгоритм обробки**. Узимку з'являться нові промокоди, на Печерську зміниться тариф — а код обробки лишиться тим самим.
+
+```
+  ВХІДНІ ДАНІ               КОНФІГУРАЦІЯ                  ЗБИРАННЯ КОНВЕЄРА
+  order: сума, район,       PROMOS, тарифи доставки       CHECKOUT = [кроки];
+  промокод (щоразу нові)    (правила, змінюються рідко)   partial прив'язує конфігурацію
+          │                           │                              │
+          └─────────────┬─────────────┴──────────────────────────────┘
+                        ▼
+  ┌──────────────────── ЧИСТЕ ЯДРО (functional core) ────────────────────┐
+  │   validate_order → apply_promo → add_delivery → round_total          │
+  │   кожен крок: Order -> Order; без print, бази, мережі й годинника    │
+  └──────────────────────────────────────────────────────────────────────┘
+                        ▼
+  ОБОЛОНКА З ЕФЕКТАМИ (imperative shell): input, print, SMS, база даних, оплата
+```
+
+Назву «Functional Core, Imperative Shell» (чисте ядро, імперативна оболонка) дав Гері Бернгардт ([Destroy All Software, 2012](https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell)). У Мартіна та сама думка є ще в [*Clean Architecture*](https://www.pearson.com/en-us/subject-catalog/p/clean-architecture-a-craftsmans-guide-to-software-structure-and-design/P200000009528/9780134494166) (2017, розділ 6 «Functional Programming», підрозділ «Segregation of Mutability»): відокремити частину, що лише обчислює, від частини, що змінює стан. Це наша адаптація ідей функціонального дизайну для Python, а не цитата з книги.
+
+**Три принципи цієї архітектури:**
+
+1. **Дані окремо від поведінки.** `order` — це дані. Що з ними робити, визначають функції. Промокод `SUMMER10` приходить у замовленні, а відсоток знижки лежить в окремих правилах `PROMOS`.
+2. **Кожен крок повертає новий результат.** `apply_promo` не змінює вхідне замовлення, а створює новий словник з новою сумою. Кожне перетворення видно, і його легко перевірити.
+3. **Зовнішні залежності — поза бізнес-логікою.** Функція знижки не звертається до PostgreSQL, не надсилає HTTP-запитів і не робить `print`. Усе потрібне вона отримує **через аргументи**.
+
+### Контракт конвеєра: `Order → Order`
+
+Після налаштування **всі** кроки мають однаковий інтерфейс: приймають замовлення — повертають замовлення. Саме цей контракт дозволяє будувати конвеєр будь-якої довжини. До кінця уроку ти збереш ось це (розділ «`partial` у конвеєрі»):
+
+```python
+from functools import partial
+
+PROMOS = {"SUMMER10": 10, "VIP20": 20, "WELCOME5": 5}
+
+CHECKOUT = [
+    validate_order,
+    partial(apply_promo, promos=PROMOS),
+    partial(add_delivery, fee=80),
+    round_total,
+]
+
+run_pipeline(order, CHECKOUT)
+```
+
+| Рівень | Відповідальність |
+|---|---|
+| `apply_promo` | реалізує **правило** знижки |
+| `partial` | **прив'язує** довідник промокодів до функції |
+| `run_pipeline` | **керує послідовністю** виконання |
+
+`run_pipeline` взагалі не знає, що таке знижка, доставка чи промокод. Він уміє лише одне: передати результат однієї функції наступній. Це головний висновок уроку.
+
+### SOLID у функціональному коді
+
+Мартін присвячує SOLID у функціональному дизайні цілий розділ 12. У цьому уроці працюють три принципи:
+
+| Принцип | Як реалізуємо | Приклад у книзі Мартіна |
+|---|---|---|
+| **SRP** — одна відповідальність | кожна функція виконує одну операцію: знижка, доставка, округлення | [`srp/parse-order`](https://github.com/unclebob/FunctionalDesign/tree/main/srp/parse-order) |
+| **OCP** — відкритість для розширення, закритість для змін | новий крок або нова команда додається **без** переписування `run_pipeline` чи `run` | [`ocp/copy`](https://github.com/unclebob/FunctionalDesign/tree/main/ocp/copy) |
+| **DIP** — залежність від абстракцій | бізнес-логіка отримує правила через параметри (контракт `Callable`), а не імпортує конкретну базу даних | [`dip/video-store`](https://github.com/unclebob/FunctionalDesign/tree/main/dip/video-store) |
+
+Важливе уточнення: `partial` сам по собі **не** реалізує DIP. Він лише допомагає передати залежність. DIP — це правильно визначені межі й контракти: функція знає тип `Order → Order`, а не те, звідки прийшли промокоди.
+
+### Маршрут уроку
+
+| Крок | Тема | Розділ |
+|---|---|---|
+| 1 | Функціональний підхід: чим відрізняється від імперативного | «Функціональна парадигма» |
+| 2 | Чисті функції і незмінність | нижче («Проблема з присвоєнням»), «Кроки мають бути чистими» |
+| 3 | Функція як об'єкт: передати, повернути, покласти в словник | «Функція — це об'єкт», Частина I |
+| 4 | Композиція і конвеєр `data → data` | «Конвеєр з функцій», «Композиція» |
+| 5 | Часткове застосування: `partial`, конфігурація, залежності | «`partial`», «`partial` у конвеєрі» |
+| 6 | Функціональна архітектура: чисте ядро, ефекти на краях, SOLID | «Чисте ядро, ефекти на краях» |
+| 7 | Практика: `CHECKOUT`, промокоди, тарифи, перевірки | вправи і «Практика» |
+
+**Куди це росте.** Спершу весь код в одному файлі, щоб бачити загальну логіку. Потім як рефакторинг — розкласти на модулі:
+
+```
+functional_checkout/
+├── main.py           ← точка входу й зовнішні ефекти (оболонка)
+├── config.py         ← промокоди й тарифи (конфігурація)
+├── domain.py         ← чисті бізнес-функції (ядро)
+├── pipeline.py       ← композиція і виконання функцій
+└── tests/
+    └── test_checkout.py
+```
+
+Для грошей у фінальній версії варто перейти з `float` на `Decimal`, а для справжньої незмінності — на `@dataclass(frozen=True)`. Ці теми прийдуть пізніше (класи — урок 20, тести з `pytest` — урок 26), коли потік даних уже буде зрозумілий.
+
+**Після уроку ти маєш пояснити:**
+
+- чим чиста функція відрізняється від функції з побічними ефектами;
+- навіщо не змінювати вхідні дані;
+- чому функцію можна передати іншій функції;
+- як будується композиція і конвеєр;
+- що саме фіксує `partial`, а що передається під час виконання;
+- чому бізнес-правила відокремлюють від бази даних та API.
+
+### Проблема з присвоєнням
+
+Перший розділ книги Мартіна називається «Immutability», і один з його підрозділів — «The Problem with Assignment». Подивимось на цю проблему в нашому кейсі. **Прогноз:** що надрукують два однакові виклики `checkout_in_place(draft)`?
+
+```python
+from typing import Any
+
+DISCOUNTS: dict[str, int] = {"SUMMER10": 10}
+
+
+def checkout_in_place(order: dict[str, Any]) -> None:
+    """НЕчиста: перераховує суму прямо у вхідному замовленні і друкує її.
+
+    Args:
+        order: замовлення; функція ЗМІНЮЄ його поле "total".
+    """
+    percent = DISCOUNTS.get(order["promo"], 0)            # читає глобальний довідник
+    order["total"] = order["total"] * (100 - percent) / 100 + 80   # присвоєння в чужі дані
+    print("До сплати:", order["total"])                   # ефект усередині обчислення
+
+
+draft: dict[str, Any] = {"total": 540, "district": "Оболонь", "promo": "SUMMER10"}
+checkout_in_place(draft)
+checkout_in_place(draft)
+```
+
+```text
+До сплати: 566.0
+До сплати: 589.4
+```
+
+Той самий виклик — інша відповідь: другий раз знижку й доставку застосовано **до вже порахованої суми**. Тепер чиста версія: усе потрібне — в аргументах, результат — у `return`, вхідні дані недоторкані.
+
+```python
+def checkout_total(total: float, promo: str | None, discounts: dict[str, int], fee: int) -> float:
+    """Чиста: сума до сплати з промокодом і доставкою.
+
+    Args:
+        total: сума замовлення, грн.
+        promo: промокод клієнта або None.
+        discounts: довідник «промокод → відсоток знижки».
+        fee: вартість доставки, грн.
+
+    Returns:
+        Сума до сплати, грн.
+
+    Examples:
+        >>> checkout_total(540, "SUMMER10", {"SUMMER10": 10}, 80)
+        566.0
+    """
+    percent = discounts.get(promo, 0) if promo else 0
+    return total * (100 - percent) / 100 + fee
+
+
+draft = {"total": 540, "district": "Оболонь", "promo": "SUMMER10"}
+print(checkout_total(draft["total"], draft["promo"], DISCOUNTS, 80))
+print(checkout_total(draft["total"], draft["promo"], DISCOUNTS, 80))
+print("draft не змінився:", draft["total"])
+```
+
+```text
+566.0
+566.0
+draft не змінився: 540
+```
+
+| | `checkout_in_place` | `checkout_total` |
+|---|---|---|
+| Вхідні дані | змінює `order["total"]` | не чіпає |
+| Залежності | читає глобальний `DISCOUNTS` | отримує `discounts` аргументом |
+| Ефекти | `print` усередині | лише `return`; друкує той, хто викликав |
+| Повторний виклик | інша відповідь | та сама відповідь |
+| Перевірка | треба перехоплювати `print` і відновлювати `draft` | `assert checkout_total(...) == 566.0` |
+
+**Подумай:** у якому місці справжнього застосунку все ж доведеться змінити стан — записати замовлення в базу, списати гроші? Мартін відповідає на це в розділі 5 «Statefulness» («When We MUST Mutate»): змінювати стан доводиться, але **рідко і в одному відомому місці** — на краю програми. Решта уроку будує саме таке ядро.
 
 ## Як читати типи й документацію
 
@@ -960,6 +1169,351 @@ TypeError: reduce() of empty iterable with no initial value
 
 !!! tip "Коли reduce"
     Для суми, максимуму, «хоч один», «всі» є готові `sum`, `max`, `any`, `all` — вони читаються краще. `reduce` — коли операція своя: наприклад, прогнати ціну крізь список функцій-кроків (розділ [«Конвеєр»](#pipeline)). Якщо дані можуть бути порожні — **завжди** давай початкове значення.
+
+### Словник, що накопичує: `setdefault`, `defaultdict`, `Counter`
+
+Звіт за зміну часто означає **накопичити** щось у словнику: скільки доставок у кожному районі, які замовлення в кожного водія, виторг за районами. Звичайний словник тут спотикається на першому ж новому ключі:
+
+```python
+by_district: dict[str, int] = {}
+try:
+    by_district["Оболонь"] += 1          # читання ключа, якого ще немає
+except KeyError as error:
+    print("KeyError:", error)
+```
+
+```text
+KeyError: 'Оболонь'
+```
+
+`d[key] += 1` спершу **читає** `d[key]` — а ключа ще нема. Три інструменти розв'язують це по-різному, і два з них — функціональні: `defaultdict` **приймає функцію** (як `key=` у `sorted`), а `Counter` — це **готова згортка** для підрахунку (як `sum` для додавання).
+
+**`dict.setdefault(key, default)`**: якщо ключ є — повертає його значення; якщо нема — записує `default` і повертає його. `default` — це **початковий стан** об'єкта, який ми хочемо мати для нового ключа. Яким він має бути, визначає бізнес-логіка:
+
+| `default` | Тип | Операція далі | Бізнес-логіка |
+|---|---|---|---|
+| `[]` | `list` | `.append(x)` | історія замовлень, групування |
+| `set()` | `set` | `.add(x)` | унікальні значення |
+| `{}` | `dict` | `[k] = v`, `.update()` | вкладена структура, налаштування |
+| `0` | `int` | `+= 1` | лічильник |
+| `0.0` | `float` | `+= price` | сума покупок |
+| `""` | `str` | `+= текст` | порожній текст |
+| `False` | `bool` | присвоєння | початковий прапорець |
+| `None` | `NoneType` | — | «значення ще нема»; це `default` за замовчуванням |
+| `Cart()` | власний клас | `.add_product(x)` | об'єкт зі станом і методами |
+
+**Ключ визначає, з яким об'єктом працюємо, а значення — які операції над ним можемо виконувати.**
+
+```python
+ids_by_district: dict[str, list[int]] = {}
+for d in deliveries:
+    ids_by_district.setdefault(d.district, []).append(d.order_id)    # [] — групування
+print(ids_by_district)
+
+count_by_driver: dict[str, int] = {}
+for d in deliveries:
+    count_by_driver.setdefault(d.driver, 0)                          # 0 — лічильник
+    count_by_driver[d.driver] += 1
+print(count_by_driver)
+
+districts_by_driver: dict[str, set[str]] = {}
+for d in deliveries:
+    districts_by_driver.setdefault(d.driver, set()).add(d.district)  # set() — унікальні
+print(districts_by_driver)
+
+driver_card: dict[str, dict[str, str]] = {}
+driver_card.setdefault("D-3", {})["car"] = "Skoda"                   # {} — вкладений словник
+driver_card.setdefault("D-3", {})["shift"] = "ранкова"
+print(driver_card)
+```
+
+```text
+{'Оболонь': [1, 3], 'Поділ': [2], 'Печерськ': [4]}
+{'D-3': 2, 'D-1': 1, 'D-2': 1}
+{'D-3': {'Оболонь'}, 'D-1': {'Поділ'}, 'D-2': {'Печерськ'}}
+{'D-3': {'car': 'Skoda', 'shift': 'ранкова'}}
+```
+
+Зверни увагу на лічильник: `setdefault` **повертає** значення, але число незмінне — `+= 1` над поверненим `0` нічого не запише в словник. Тому для чисел два рядки, а для списку, множини, словника — один: їх змінюємо **на місці** методом.
+
+**Найважливіше правило:** `setdefault` перевіряє **наявність ключа, а не його значення**. **Прогноз:** що надрукують два рядки нижче?
+
+```python
+settings: dict[str, int | None] = {"night_fee": None}
+print(settings.setdefault("night_fee", 100), settings)   # ключ є, хоч значення None
+print(settings.setdefault("min_order"), settings)        # default не передано -> None
+```
+
+```text
+None {'night_fee': None}
+None {'night_fee': None, 'min_order': None}
+```
+
+??? success "Відповідь"
+
+    Перший рядок — `None`: ключ `night_fee` уже є, тож `100` не записано. Те саме з `False`, `0` чи порожнім списком — метод не замінює наявне значення. Другий — `None`: без `default` для нового ключа записується `None`.
+
+**Словник як реєстр об'єктів.** Значенням може бути об'єкт власного класу — зі своїм станом і поведінкою. Кошик клієнта: **ключ** — хто, **значення** — його кошик з методами. Класи — тема уроку 20; тут достатньо знати, що `Cart()` створює новий порожній кошик, а `print` у ньому показує, **коли** це стається.
+
+```python
+class Cart:
+    """Кошик клієнта: страви і дії над ними (класи детально — урок 20)."""
+
+    def __init__(self) -> None:
+        """Створює порожній кошик і повідомляє про це."""
+        print("  створено новий Cart")
+        self.products: list[str] = []
+
+    def add_product(self, product: str) -> None:
+        """Додає страву в кошик."""
+        self.products.append(product)
+
+    def clear(self) -> None:
+        """Очищає кошик."""
+        self.products.clear()
+
+
+carts: dict[str, Cart] = {}
+carts.setdefault("client_1", Cart()).add_product("борщ")
+carts.setdefault("client_1", Cart()).add_product("вареники")
+carts.setdefault("client_2", Cart()).add_product("узвар")
+print({name: cart.products for name, cart in carts.items()})
+
+carts["client_1"].clear()              # очищаємо кошик першого, другого не чіпаємо
+print({name: cart.products for name, cart in carts.items()})
+```
+
+```text
+  створено новий Cart
+  створено новий Cart
+  створено новий Cart
+{'client_1': ['борщ', 'вареники'], 'client_2': ['узвар']}
+{'client_1': [], 'client_2': ['узвар']}
+```
+
+Клієнтів двоє, а `Cart` створено **тричі**: аргумент `Cart()` обчислюється **до** виклику `setdefault` — навіть коли ключ уже є і зайвий кошик одразу викидається. Для списку це дрібниця, для «важкого» об'єкта — марна робота.
+
+**`collections.defaultdict(фабрика)`** вирішує це функціонально: ми передаємо **не значення, а функцію**, яка його створить, — і словник викличе її **лише тоді, коли ключа нема**. Це той самий прийом, що й `key=len`: функція як аргумент, виклик — пізніше.
+
+```
+d[key]  →  ключ є?  ── так ──→  повернути наявне значення
+                   └── ні ───→  value = фабрика()  →  записати d[key] = value  →  повернути value
+```
+
+| Фабрика | Значення для нового ключа |
+|---|---|
+| `defaultdict(int)` | `0` |
+| `defaultdict(float)` | `0.0` |
+| `defaultdict(str)` | `""` |
+| `defaultdict(list)` | `[]` |
+| `defaultdict(tuple)` | `()` |
+| `defaultdict(set)` | `set()` |
+| `defaultdict(dict)` | `{}` |
+| `defaultdict(bool)` | `False` |
+| `defaultdict(Counter)` | `Counter()` |
+| `defaultdict(Cart)` | `Cart()` |
+| `defaultdict(lambda: 1000)` | `1000` |
+| `defaultdict(lambda: "Unknown")` | `"Unknown"` |
+| `defaultdict(None)` | нема фабрики — `KeyError`, як у звичайного словника |
+
+Фабрика — будь-що, що можна викликати **без аргументів**: тип, клас, `lambda`, власна функція.
+
+```python
+from collections import defaultdict
+
+carts_dd: defaultdict[str, Cart] = defaultdict(Cart)     # Cart — БЕЗ дужок: передаємо фабрику
+carts_dd["client_1"].add_product("борщ")
+carts_dd["client_1"].add_product("вареники")
+carts_dd["client_2"].add_product("узвар")
+print({name: cart.products for name, cart in carts_dd.items()})
+```
+
+```text
+  створено новий Cart
+  створено новий Cart
+{'client_1': ['борщ', 'вареники'], 'client_2': ['узвар']}
+```
+
+Тепер `Cart` створено двічі — по одному на клієнта. Ті самі задачі, що й із `setdefault`, без жодного `setdefault`:
+
+```python
+rides: defaultdict[str, int] = defaultdict(int)          # лічильник
+for d in deliveries:
+    rides[d.district] += 1
+print(dict(rides))
+
+ids_by_driver_dd: defaultdict[str, list[int]] = defaultdict(list)   # групування
+for d in deliveries:
+    ids_by_driver_dd[d.driver].append(d.order_id)
+print(dict(ids_by_driver_dd))
+
+balance: defaultdict[str, int] = defaultdict(lambda: 1000)        # своє початкове значення
+balance["D-1"] -= 200
+balance["D-2"] += 500
+print(dict(balance))
+
+
+def new_driver_card() -> dict[str, Any]:
+    """Фабрика картки водія: що має кожен новий водій.
+
+    Returns:
+        Новий словник; кожен виклик — окремий об'єкт зі своїм списком.
+    """
+    return {"balance": 1000, "active": True, "orders": []}
+
+
+cards: defaultdict[str, dict[str, Any]] = defaultdict(new_driver_card)   # власна функція-фабрика
+cards["D-3"]["orders"].append(1)
+print(dict(cards))
+
+try:
+    defaultdict(list())              # ❌ результат виклику, а не функція
+except TypeError as error:
+    print("TypeError:", error)
+```
+
+```text
+{'Оболонь': 2, 'Поділ': 1, 'Печерськ': 1}
+{'D-3': [1, 3], 'D-1': [2], 'D-2': [4]}
+{'D-1': 800, 'D-2': 1500}
+{'D-3': {'balance': 1000, 'active': True, 'orders': [1]}}
+TypeError: first argument must be callable or None
+```
+
+**`collections.Counter`** — підклас `dict` для підрахунку: ключ — елемент, значення — скільки разів він трапився. Приймає будь-який ітерований об'єкт з **хешованими** елементами (вони стають ключами), словник з готовими лічильниками або іменовані аргументи:
+
+| Що передаємо | Приклад | Приймає? |
+|---|---|---|
+| `list`, `tuple`, `range`, генератор | `Counter(d.district for d in deliveries)` | так |
+| `str` | `Counter("banana")` — рахує літери | так |
+| `set` | `Counter({1, 2, 3})` — кожен по 1 | так |
+| `dict` | `Counter({"Оболонь": 10})` — значення = готові лічильники | так |
+| іменовані аргументи | `Counter(Оболонь=10, Поділ=5)` | так |
+| нічого або `None` | `Counter()` | так, порожній |
+| `int`, `float` | `Counter(123)` | ні — `TypeError`, не ітерований |
+| список списків | `Counter([[1, 2], [1, 2]])` | ні — `unhashable type: 'list'`; кортежі — можна |
+
+| Метод (для `c = Counter("banana")`) | Результат |
+|---|---|
+| `c["a"]` | `3` |
+| `c["z"]` | `0` — відсутній ключ не помилка |
+| `c.most_common(2)` | `[('a', 3), ('n', 2)]` |
+| `c.total()` | `6` (Python 3.10+) |
+| `c.update("abc")` / `c.subtract("abc")` | збільшує / зменшує лічильники |
+| `list(c.elements())` | елементи з повтореннями |
+
+Арифметика для `a = Counter(apple=5, banana=3)`, `b = Counter(apple=2, orange=4)`: `a + b` — суми; `a - b` — різниця, нулі й від'ємні відкидаються; `a & b` — мінімум; `a | b` — максимум.
+
+```python
+from collections import Counter
+
+by_district_c = Counter(d.district for d in deliveries)    # генератор
+print(by_district_c)
+print(by_district_c.most_common(1), by_district_c["Троєщина"], by_district_c.total())
+
+fare_by_district_c: Counter[str] = Counter()
+for d in deliveries:
+    fare_by_district_c[d.district] += d.fare                # Counter вміє і суми
+print(fare_by_district_c)
+
+print(Counter("banana"), Counter([(1, 2), (1, 2), (3, 4)]))
+try:
+    Counter([[1, 2], [1, 2]])
+except TypeError as error:
+    print("TypeError:", error)
+
+a = Counter(apple=5, banana=3)
+b = Counter(apple=2, orange=4)
+print(a + b, a - b, a & b, a | b, sep="\n")
+```
+
+```text
+Counter({'Оболонь': 2, 'Поділ': 1, 'Печерськ': 1})
+[('Оболонь', 2)] 0 4
+Counter({'Оболонь': 500, 'Поділ': 180, 'Печерськ': 150})
+Counter({'a': 3, 'n': 2, 'b': 1}) Counter({(1, 2): 2, (3, 4): 1})
+TypeError: unhashable type: 'list'
+Counter({'apple': 7, 'orange': 4, 'banana': 3})
+Counter({'apple': 3, 'banana': 3})
+Counter({'apple': 2})
+Counter({'apple': 5, 'orange': 4, 'banana': 3})
+```
+
+**dict, Counter чи defaultdict?** Найтонша різниця — що буває при **читанні** відсутнього ключа. **Прогноз:** що надрукують чотири рядки?
+
+```python
+plain_counter: Counter[str] = Counter()
+plain_dd: defaultdict[str, int] = defaultdict(int)
+print(plain_counter["x"], plain_dd["x"])     # обидва 0
+print(dict(plain_counter), dict(plain_dd))   # а ключ записав лише один
+print(plain_dd.get("y"), dict(plain_dd))     # get фабрику не викликає
+```
+
+```text
+0 0
+{} {'x': 0}
+None {'x': 0}
+```
+
+??? success "Відповідь"
+
+    `Counter` повертає `0`, але ключа **не створює**. `defaultdict` викликає фабрику і **записує** ключ — навіть від простого читання. `get` фабрику не запускає: `None`, словник не змінився.
+
+    | Поведінка | `dict` | `Counter` | `defaultdict(int)` |
+    |---|---|---|---|
+    | `data["x"]` для нового ключа | `KeyError` | `0` | `0` |
+    | створює ключ при читанні | ні | ні | **так** |
+    | підрахунок елементів | вручну | одним викликом | вручну в циклі |
+    | групування | `setdefault` | не призначений | `defaultdict(list)` |
+    | своє початкове значення | `setdefault(k, ...)` | ні | будь-яка фабрика |
+
+**Поєднання.** Фабрикою `defaultdict` може бути й `Counter`: для кожного водія — свій лічильник районів.
+
+```python
+trips: defaultdict[str, Counter[str]] = defaultdict(Counter)
+for d in deliveries:
+    trips[d.driver][d.district] += 1
+print(dict(trips))
+```
+
+```text
+{'D-3': Counter({'Оболонь': 2}), 'D-1': Counter({'Поділ': 1}), 'D-2': Counter({'Печерськ': 1})}
+```
+
+**Просте правило:**
+
+- `dict` — зберігаємо дані за ключами;
+- `Counter` — рахуємо, скільки разів щось трапляється (готова згортка, як `sum`);
+- `defaultdict(фабрика)` — накопичуємо й групуємо; фабрика — **функція як аргумент**;
+- `setdefault` — коли словник уже звичайний і новий ключ трапляється в одному місці.
+
+Словник — не просто сховище даних: він може бути **реєстром об'єктів**, кожен з яких має свій стан і поведінку. А в Частині II значенням словника стане сама **функція** — словник команд.
+
+📖 Документація: [`dict.setdefault`](https://docs.python.org/3/library/stdtypes.html#dict.setdefault), [`collections.defaultdict`](https://docs.python.org/3/library/collections.html#collections.defaultdict), [`collections.Counter`](https://docs.python.org/3/library/collections.html#collections.Counter).
+
+**Спробуй сам.** Звіт за районами і водіями:
+
+1. `rides_per_district` — `Counter`: скільки доставок у кожному районі;
+2. `ids_per_driver` — `defaultdict(list)`: номери замовлень кожного водія;
+3. `fare_per_district` — `Counter`: виторг кожного району (сума `fare`).
+
+??? success "Розв'язок"
+
+    ```python
+    rides_per_district = Counter(d.district for d in deliveries)
+    ids_per_driver: defaultdict[str, list[int]] = defaultdict(list)
+    for d in deliveries:
+        ids_per_driver[d.driver].append(d.order_id)
+    fare_per_district: Counter[str] = Counter()
+    for d in deliveries:
+        fare_per_district[d.district] += d.fare
+
+    print(rides_per_district, dict(ids_per_driver), fare_per_district, sep="\n")
+    assert rides_per_district == {"Оболонь": 2, "Поділ": 1, "Печерськ": 1}
+    assert ids_per_driver == {"D-3": [1, 3], "D-1": [2], "D-2": [4]}
+    assert fare_per_district.most_common(1) == [("Оболонь", 500)]
+    print("✅ Міні-вправа пройдена")
+    ```
 
 **Перевір себе.** Запиши кожен пункт одним рядком без циклу з `append`: список вартостей зі збором 20 грн; номери доставок на Оболонь; рядки `"№1 D-3"`, `"№2 D-1"`, …; чи є доставка дешевша за 160 грн; водій найдорожчої доставки.
 
@@ -2508,6 +3062,9 @@ print(sorted(districts, key=len(districts)))
 
 ## Документація і джерела
 
+- 📘 Основа архітектури уроку: Robert C. Martin, **[Functional Design: Principles, Patterns, and Practices](https://www.pearson.com/en-us/subject-catalog/p/functional-design-principles-patterns-and-practices/P200000010857/9780138176396)** (Addison-Wesley, 2023; ISBN 978-0-13-817639-6) — також на [O'Reilly](https://www.oreilly.com/library/view/functional-design-principles/9780138176518/); код прикладів з книги (Clojure): [github.com/unclebob/FunctionalDesign](https://github.com/unclebob/FunctionalDesign). Розділи, на які спирається урок: 1 Immutability, 2 Persistent Data, 4 Laziness, 5 Statefulness, 11 Data Flow, 12 SOLID, 13 Tests, 16 Design Patterns Review.
+- Robert C. Martin, [*Clean Architecture*](https://www.pearson.com/en-us/subject-catalog/p/clean-architecture-a-craftsmans-guide-to-software-structure-and-design/P200000009528/9780134494166) (2017), розділ 6 «Functional Programming» — сегрегація змінності; Gary Bernhardt, [Functional Core, Imperative Shell](https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell) (2012).
+- Словники-накопичувачі: [`dict.setdefault`](https://docs.python.org/3/library/stdtypes.html#dict.setdefault), [`collections.defaultdict`](https://docs.python.org/3/library/collections.html#collections.defaultdict), [`collections.Counter`](https://docs.python.org/3/library/collections.html#collections.Counter)
 - [Functional Programming HOWTO](https://docs.python.org/3/howto/functional.html) — функції вищого порядку, `map`, `filter`, `lambda`
 - [Sorting Techniques: Key Functions](https://docs.python.org/3/howto/sorting.html#key-functions)
 - Довідник: [lambda-вирази](https://docs.python.org/3/reference/expressions.html#lambda), [перевірка істинності](https://docs.python.org/3/library/stdtypes.html#truth-value-testing), [ітератор](https://docs.python.org/3/glossary.html#term-iterator); туторіал: [розпакування аргументів `*`](https://docs.python.org/3/tutorial/controlflow.html#unpacking-argument-lists)
