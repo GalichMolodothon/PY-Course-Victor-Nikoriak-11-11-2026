@@ -299,17 +299,141 @@ sequenceDiagram
 
 Callback — один з найпоширеніших патернів у Python. Ти вже використовував його, не знаючи назви.
 
-### `sorted()` з ключем
+Усі приклади нижче — на тих самих даних:
 
 ```python
 words = ["banana", "fig", "apple", "date"]
-
-# len — це callback! sorted викликає len(word) для кожного елемента
-sorted(words, key=len)       # ['fig', 'fig', 'date', 'apple', 'banana']
-
-# lambda — анонімний callback
-sorted(words, key=lambda w: w[-1])  # сортування за останньою літерою
 ```
+
+У кожному рядку одна й та сама ідея: **ти передаєш функцію без дужок, а вбудована функція сама викликає її для кожного елемента**. Готова функція (`len`, `str.upper`), `lambda` чи твоя власна `def` — для неї все одно, аби це був callable.
+
+### `sorted`, `min`, `max` — callback у `key=`: «за чим порівнювати»
+
+```python
+# len — це callback! sorted викликає len(word) для кожного елемента
+sorted(words, key=len)                  # ['fig', 'date', 'apple', 'banana']
+
+# lambda — анонімний callback: сортування за останньою літерою
+sorted(words, key=lambda w: w[-1])      # ['banana', 'apple', 'date', 'fig']
+
+# метод як callback: без key велика літера йде раніше за малу
+sorted(["Banana", "apple", "Cherry"])                   # ['Banana', 'Cherry', 'apple']
+sorted(["Banana", "apple", "Cherry"], key=str.lower)    # ['apple', 'Banana', 'Cherry']
+
+# min і max приймають той самий key=
+min(words, key=len), max(words, key=len)                # ('fig', 'banana')
+```
+
+Повертаються **самі слова**, а не довжини: callback лише каже, за чим порівнювати.
+
+### `map` — callback, що **перетворює** кожен елемент
+
+```python
+list(map(len, words))                   # [6, 3, 5, 4]
+list(map(str.upper, words))             # ['BANANA', 'FIG', 'APPLE', 'DATE']
+list(map(lambda w: w[0], words))        # ['b', 'f', 'a', 'd']
+
+# два списки → callback з двома параметрами
+prices = [100, 250, 80]
+qty = [2, 1, 5]
+list(map(lambda p, q: p * q, prices, qty))   # [200, 250, 400]
+```
+
+### `filter` — callback-**предикат**: повертає так/ні, що лишити
+
+```python
+list(filter(lambda w: len(w) > 3, words))              # ['banana', 'apple', 'date']
+list(filter(str.isdigit, ["12", "x", "7", ""]))        # ['12', '7']
+list(filter(None, ["fig", "", None, "date", 0]))       # ['fig', 'date'] — None: лишити істинні
+```
+
+### `any`, `all` — предикат для кожного елемента, відповідь одна
+
+```python
+any(len(w) > 5 for w in words)          # True  — хоч одне слово довше за 5
+all(w.islower() for w in words)         # True  — усі малими літерами
+```
+
+### `zip` — сам callback не приймає, але працює в парі з ними
+
+```python
+pairs = list(zip(words, map(len, words)))
+# [('banana', 6), ('fig', 3), ('apple', 5), ('date', 4)]
+
+sorted(pairs, key=lambda pair: pair[1], reverse=True)
+# [('banana', 6), ('apple', 5), ('date', 4), ('fig', 3)]
+
+dict(zip(words, map(len, words)))
+# {'banana': 6, 'fig': 3, 'apple': 5, 'date': 4}
+
+[w for w, n in zip(words, map(len, words)) if n % 2 == 0]   # ['banana', 'date']
+```
+
+### `functools.reduce` — callback, що **згортає** все в одне значення
+
+```python
+from functools import reduce
+
+reduce(lambda acc, w: acc + len(w), words, 0)                       # 18 — сума довжин
+reduce(lambda best, w: w if len(w) > len(best) else best, words)    # 'banana'
+```
+
+### `itertools` — ще кілька функцій, що приймають callback
+
+```python
+from itertools import groupby, takewhile, dropwhile
+
+# groupby: key= — за чим групувати (дані спершу відсортуй тим самим ключем!)
+for length, group in groupby(sorted(words, key=len), key=len):
+    print(length, list(group))          # 3 ['fig'] / 4 ['date'] / 5 ['apple'] / 6 ['banana']
+
+nums = [3, 8, 12, 4, 20]
+list(takewhile(lambda n: n < 10, nums))     # [3, 8] — бере, поки предикат True
+list(dropwhile(lambda n: n < 10, nums))     # [12, 4, 20] — пропускає, поки True
+```
+
+### Готові callback-и замість `lambda`: `operator` і `partial`
+
+```python
+from operator import itemgetter
+from functools import partial
+
+sorted(pairs, key=itemgetter(1))        # те саме, що key=lambda pair: pair[1]
+# [('fig', 3), ('date', 4), ('apple', 5), ('banana', 6)]
+
+
+def longer_than(limit, word):
+    return len(word) > limit
+
+# partial налаштовує функцію двох аргументів під callback одного аргументу
+list(filter(partial(longer_than, 4), words))    # ['banana', 'apple']
+```
+
+### Шпаргалка: що робить callback у кожній функції
+
+| Функція | Роль callback | Скільки аргументів отримує callback | Що повертає функція |
+|---|---|---|---|
+| `sorted` / `min` / `max` | `key=` — за чим порівнювати | 1 | список / один елемент |
+| `map(f, a, b…)` | перетворити кожен елемент | стільки, скільки послідовностей | ледачий ітератор |
+| `filter(f, a)` | предикат: лишити чи ні | 1 | ледачий ітератор |
+| `any` / `all` | предикат (через генератор) | — | `True` / `False` |
+| `reduce(f, a, поч)` | згорнути: накопичене + наступний | 2 | одне значення |
+| `groupby(a, key=f)` | за чим групувати | 1 | пари (ключ, група) |
+| `takewhile` / `dropwhile` | предикат: доки брати / пропускати | 1 | ледачий ітератор |
+
+### Callback серед інших ідей функціонального програмування
+
+Callback — лише перший крок. Ті самі «функції як значення» тримають і решту патернів уроку:
+
+| Ідея | Як пов'язана з callback | Приклад |
+|---|---|---|
+| Функція вищого порядку | приймає callback (`sorted`, `map`) або повертає функцію | `sorted(words, key=len)` |
+| Фабрика + замикання ([патерн 2](pattern_02_factory.md)) | **створює** callback з налаштуванням | `map(make_multiplier(2), data)` |
+| `partial` | налаштовує готову функцію під callback з одним аргументом | `filter(partial(longer_than, 4), words)` |
+| Декоратор ([патерн 3](pattern_03_decorator.md)) | **обгортає** функцію, щоб додати поведінку | `@requires_admin` |
+| Конвеєр і композиція ([патерн 4](pattern_04_pipeline.md)) | список callback-ів, вихід одного — вхід наступного | `for step in steps: value = step(value)` |
+| Чисті функції ([патерн 5](pattern_05_pure_functions.md)) | найкращі callback-и — без побічних ефектів: їх безпечно викликати будь-коли й скільки завгодно | `key=len` |
+| Декларативність | кажеш *що* (`filter(предикат, дані)`), а не *як* (цикл, `append`) | `list(filter(str.isdigit, items))` |
 
 ### Pandas `.apply()`
 
@@ -337,9 +461,12 @@ button = tk.Button(text="Click me", command=on_click)  # on_click — callback
 ### asyncio / Celery
 
 ```python
-# Celery: виконай задачу і виклич callback коли готово
-result = add.delay(4, 6)
-result.then(on_success=notify_user, on_error=log_error)
+# Celery: виконай задачу add і, коли вона завершиться, виклич іншу задачу-callback
+add.apply_async((4, 6), link=notify_user.s(), link_error=log_error.s())
+
+# asyncio: callback спрацює, коли завдання завершиться
+task = asyncio.create_task(fetch_order(42))
+task.add_done_callback(lambda t: print("готово:", t.result()))
 ```
 
 ---
