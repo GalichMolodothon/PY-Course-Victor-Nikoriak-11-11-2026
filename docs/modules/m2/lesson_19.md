@@ -39,13 +39,78 @@
     3. Ланцюжком `if command == "add-order" …`, `if command == "import" …` — по одному на кожну команду.
     4. Нічого: генератор вичерпаний, другий цикл не зробить жодного кроку.
 
+## Як читати типи й документацію
+
+Кожна функція уроку записана «як у робочому проєкті»: з **анотаціями типів** і **документацією**. Так контракт функції видно, не читаючи її тіла.
+
+```python
+def fee_for(district: str) -> int:
+    """Вартість доставки за районом.            ← що робить, одним рядком
+
+    Args:
+        district: назва району.                 ← що означає кожен параметр
+
+    Returns:
+        Вартість доставки, грн.                 ← що саме повертає
+
+    Raises:
+        ValueError: ...                         ← коли піднімає виняток (якщо піднімає)
+
+    Examples:
+        >>> fee_for("Поділ")                    ← приклад, який можна перевірити
+        60
+    """
+```
+
+| Запис | Читається | Приклад з уроку |
+|---|---|---|
+| `x: int`, `-> str` | параметр — ціле число; функція повертає рядок | `fee_for(district: str) -> int` |
+| `list[float]`, `dict[str, int]` | список дробових; словник «рядок → ціле» | `PROMOS: dict[str, int]` |
+| `tuple[str, int]` | кортеж рівно з двох елементів: рядок і ціле | ключ «район, вартість» |
+| `str \| None` | рядок або `None` | промокод, якого може не бути |
+| `-> None` | функція нічого не повертає, лише робить дію | `notify_sms` |
+| `Callable[[float], float]` | **функція**, що приймає `float` і повертає `float` | крок конвеєра, знижка |
+| `Callable[[], int]` | функція без аргументів, що повертає `int` | лічильник з `make_counter` |
+| `Callable[..., str]` | функція з **будь-якими** аргументами (`...` — «які завгодно»), що повертає `str` | команда в `COMMANDS`: одна приймає чеки, інша — доставки |
+| `Iterable[Delivery]`, `Iterator[Delivery]` | будь-що, по чому можна пройти `for` / ледачий потік | `has_district`, генератор |
+| `T = TypeVar("T")` | «будь-який, але той самий тип» на вході й виході | `run_pipeline(value: T, …) -> T` |
+| `P = ParamSpec("P")` | «ті самі параметри, що в обгорнутої функції» | декоратори |
+| `class Order(TypedDict)` | словник з відомими ключами і типом кожного значення | замовлення в конвеєрі |
+| `Step = Callable[[Order], Order]` | **псевдонім типу**: коротке ім'я для довгого запису | `CHECKOUT: list[Step]` |
+
+Анотації — це **документація для людей і інструментів** (PyCharm, VS Code, `mypy`). Python під час виконання їх **не перевіряє**: `fee_for(42)` не впаде на вході. Зате редактор підкреслить помилку ще до запуску. А анотації й докстрінг — звичайні атрибути об'єкта-функції (наступний розділ): `fee_for.__annotations__`, `fee_for.__doc__`, `help(fee_for)`.
+
+Усі приклади уроку спираються на ці імпорти:
+
+```python
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from typing import ParamSpec, TypedDict, TypeVar
+
+T = TypeVar("T")        # будь-який тип; той самий на вході й виході
+R = TypeVar("R")        # тип результату функції
+P = ParamSpec("P")      # параметри обгорнутої функції (для декораторів)
+```
+
 ## Функція — це об'єкт
 
 Ім'я функції **без дужок** — це сама функція. **З дужками** — її виклик і результат:
 
 ```python
-def fee_for(district):
-    """Вартість доставки за районом."""
+def fee_for(district: str) -> int:
+    """Вартість доставки за районом.
+
+    Args:
+        district: назва району, наприклад "Поділ".
+
+    Returns:
+        Вартість доставки, грн: Поділ — 60, Оболонь — 80, будь-який інший район — 100.
+
+    Examples:
+        >>> fee_for("Поділ")
+        60
+        >>> fee_for("Троєщина")
+        100
+    """
     return {"Поділ": 60, "Оболонь": 80}.get(district, 100)
 
 
@@ -114,21 +179,30 @@ from typing import NamedTuple
 
 
 class Delivery(NamedTuple):
+    """Одна доставка за зміну. Незмінний запис: поля читаються за іменем.
+
+    Attributes:
+        order_id: номер замовлення.
+        district: район доставки.
+        fare: вартість доставки, грн.
+        driver: позивний водія, наприклад "D-3".
+    """
+
     order_id: int
     district: str
     fare: int
     driver: str
 
 
-deliveries = [
+deliveries: list[Delivery] = [
     Delivery(1, "Оболонь", 230, "D-3"),
     Delivery(2, "Поділ", 180, "D-1"),
     Delivery(3, "Оболонь", 270, "D-3"),
     Delivery(4, "Печерськ", 150, "D-2"),
 ]
 
-fares = [d.fare for d in deliveries]
-districts = [d.district for d in deliveries]
+fares: list[int] = [d.fare for d in deliveries]
+districts: list[str] = [d.district for d in deliveries]
 ```
 
 ### Функціональна парадигма: що змінюється в мисленні
@@ -181,7 +255,15 @@ Python — **мультипарадигмова** мова: функціонал
 **Задача:** відсортувати доставки від дешевшої до дорожчої. `sorted` уміє порівнювати числа й рядки, але не знає, як порівнювати доставки. Дамо йому **функцію-ключ**: «для кожної доставки обчисли ось це число — і порівнюй числа». Щоб побачити, коли `sorted` її викликає, функція друкує кожен свій виклик:
 
 ```python
-def by_fare(delivery):
+def by_fare(delivery: Delivery) -> int:
+    """Ключ сортування: вартість доставки. Друкує кожен свій виклик.
+
+    Args:
+        delivery: доставка, яку порівнює sorted.
+
+    Returns:
+        Вартість доставки, грн, — за нею sorted порівнює доставки.
+    """
     print(f"  key(№{delivery.order_id}) -> {delivery.fare}")
     return delivery.fare
 
@@ -210,7 +292,19 @@ print([d.order_id for d in cheap_first])
 Ключ може повертати кортеж. Кортежі порівнюються поелементно: спершу район, у межах району — вартість:
 
 ```python
-def by_district_then_fare(delivery):
+def by_district_then_fare(delivery: Delivery) -> tuple[str, int]:
+    """Ключ-кортеж: спершу район, при однаковому районі — вартість.
+
+    Args:
+        delivery: доставка, яку порівнює sorted.
+
+    Returns:
+        Пара (район, вартість); кортежі порівнюються поелементно.
+
+    Examples:
+        >>> by_district_then_fare(Delivery(1, "Оболонь", 230, "D-3"))
+        ('Оболонь', 230)
+    """
     return (delivery.district, delivery.fare)
 
 
@@ -236,7 +330,7 @@ for d in sorted(deliveries, key=by_district_then_fare):
 print([d.order_id for d in sorted(deliveries, key=lambda d: d.fare)])
 print(min(deliveries, key=lambda d: d.fare).driver)
 
-fare_of = lambda delivery: delivery.fare
+fare_of: Callable[[Delivery], int] = lambda delivery: delivery.fare   # тип lambda — на змінній
 print(type(fare_of).__name__, fare_of.__name__)
 ```
 
@@ -256,6 +350,7 @@ lambda delivery: delivery.fare
 
 - Це звичайний об'єкт-функція (`function`), тільки без власного імені: `__name__` у всіх — `'<lambda>'`.
 - Параметрів може бути скільки завгодно, зокрема зі значеннями за замовчуванням.
+- Анотацій типів у `lambda` немає: якщо тип потрібен, його пишуть на змінній — `fare_of: Callable[[Delivery], int] = lambda d: d.fare`. Ще одна причина для іменованої функції обрати `def`.
 - Тіло — **рівно один вираз**: без `return`, `if`-інструкції, циклу чи присвоєння. Умовний **вираз** `A if умова else B` — можна.
 
 Різні види параметрів — кожен окремим прикладом. Імена тут лише для того, щоб показати виклик; у реальному коді таку `lambda` одразу передають у `key=` чи `map`.
@@ -263,7 +358,7 @@ lambda delivery: delivery.fare
 **Без параметрів.** Перед двокрапкою нічого; виклик — з порожніми дужками:
 
 ```python
-no_args = lambda: 60
+no_args: Callable[[], int] = lambda: 60
 print(no_args())
 ```
 
@@ -274,7 +369,7 @@ print(no_args())
 **Кілька параметрів** — через кому, як у `def`:
 
 ```python
-add = lambda a, b: a + b
+add: Callable[[int, int], int] = lambda a, b: a + b
 print(add(2, 3))
 ```
 
@@ -285,7 +380,7 @@ print(add(2, 3))
 **Значення за замовчуванням.** Не передали `fee` — береться 60; передали за іменем — береться передане:
 
 ```python
-with_fee = lambda bill, fee=60: bill + fee
+with_fee: Callable[..., int] = lambda bill, fee=60: bill + fee   # параметр за замовчуванням Callable не описує
 print(with_fee(500), with_fee(500, fee=90))
 ```
 
@@ -296,7 +391,7 @@ print(with_fee(500), with_fee(500, fee=90))
 **Умовний вираз** `A if умова else B` — це вираз, тому в `lambda` можна. Інструкцію `if …:` з двокрапкою — не можна:
 
 ```python
-label = lambda fare: "дорого" if fare > 200 else "ок"
+label: Callable[[int], str] = lambda fare: "дорого" if fare > 200 else "ок"
 print([label(fare) for fare in fares])
 ```
 
@@ -339,12 +434,14 @@ print(sorted(revenue.items(), key=lambda item: item[1], reverse=True))
 **`lambda` як значення словника.** Маленька таблиця правил: район → як рахувати доставку. Для невідомого району `.get` повертає правило за замовчуванням — теж `lambda`. Це словник команд з розділу нижче в мініатюрі:
 
 ```python
-FEE_RULES = {
+FeeRule = Callable[[float], float]          # псевдонім типу: «правило доставки»
+
+FEE_RULES: dict[str, FeeRule] = {
     "Поділ": lambda bill: bill + 60,
     "Оболонь": lambda bill: bill + 80,
     "Печерськ": lambda bill: bill + 90 if bill < 500 else bill,   # від 500 грн — доставка безкоштовна
 }
-default_rule = lambda bill: bill + 100
+default_rule: FeeRule = lambda bill: bill + 100
 
 for district, bill in [("Поділ", 300), ("Печерськ", 600), ("Троєщина", 300)]:
     print(district, FEE_RULES.get(district, default_rule)(bill))
@@ -374,7 +471,7 @@ True
 
 ```python
 extra = 60
-add_extra = lambda bill: bill + extra
+add_extra: Callable[[int], int] = lambda bill: bill + extra
 extra = 100
 print(add_extra(500))
 ```
@@ -385,7 +482,9 @@ print(add_extra(500))
 **`lambda`, що повертає `lambda`** — фабрика в один рядок. Працює, але читається важко; фабрики через `def` — нижче, у розділі «Функція, що створює функції»:
 
 ```python
-make_discount_l = lambda percent: lambda bill: bill * (100 - percent) / 100
+make_discount_l: Callable[[float], Callable[[float], float]] = (
+    lambda percent: lambda bill: bill * (100 - percent) / 100
+)
 summer10_l = make_discount_l(10)
 print(summer10_l(540.0))
 ```
@@ -426,7 +525,15 @@ print(list(map(lambda fare: fare + 20, fares)))
 Але `map` повертає не список, а **ледачий ітератор** — як генератор з [уроку 11](../m1/lesson_11.md). Функція викликається лише тоді, коли просять наступний елемент:
 
 ```python
-def add_service(fare):
+def add_service(fare: int) -> int:
+    """Додає сервісний збір 20 грн і друкує свій виклик, щоб було видно, коли map його викликає.
+
+    Args:
+        fare: вартість доставки, грн.
+
+    Returns:
+        Вартість зі збором, грн.
+    """
     print(f"  add_service({fare})")
     return fare + 20
 
@@ -626,7 +733,7 @@ print(dict(zip(districts, fares)))
 Три: `Оболонь` трапляється двічі, і друга пара **перезаписує** першу (`270` замість `230`). `dict(zip(...))` годиться лише для унікальних ключів. Якщо треба зібрати всі значення — накопичуй:
 
 ```python
-revenue_by_district = {}
+revenue_by_district: dict[str, int] = {}
 for district, fare in zip(districts, fares):
     revenue_by_district[district] = revenue_by_district.get(district, 0) + fare
 print(revenue_by_district)
@@ -728,7 +835,22 @@ False
 `any` — це згорнутий цикл «шукай, доки не знайдеш»:
 
 ```python
-def has_district(deliveries, district):
+def has_district(deliveries: Iterable[Delivery], district: str) -> bool:
+    """Чи є серед доставок хоч одна в заданий район (вручну — так, як це робить any).
+
+    Args:
+        deliveries: доставки для перевірки.
+        district: шуканий район.
+
+    Returns:
+        True, щойно знайдено першу доставку в район; False, якщо таких немає.
+
+    Examples:
+        >>> has_district([Delivery(1, "Поділ", 180, "D-1")], "Поділ")
+        True
+        >>> has_district([], "Поділ")
+        False
+    """
     for d in deliveries:
         if d.district == district:
             return True
@@ -738,7 +860,15 @@ def has_district(deliveries, district):
 І, як цей цикл, `any` та `all` зупиняються, щойно відповідь відома, — **скорочене обчислення** (short-circuit):
 
 ```python
-def is_expensive(fare):
+def is_expensive(fare: int) -> bool:
+    """Предикат «дорога доставка». Друкує виклик, щоб було видно, де any зупиняється.
+
+    Args:
+        fare: вартість доставки, грн.
+
+    Returns:
+        True, якщо вартість більша за 200 грн.
+    """
     print(f"  перевіряю {fare}")
     return fare > 200
 
@@ -767,7 +897,7 @@ any зі списком: True
     ```python
     print(any([]), all([]))
 
-    shift = []
+    shift: list[int] = []
     print(all(d.fare > 0 for d in shift))
     print(bool(shift) and all(d.fare > 0 for d in shift))
     ```
@@ -788,7 +918,16 @@ any зі списком: True
 from functools import reduce
 
 
-def add_logged(total, fare):
+def add_logged(total: int, fare: int) -> int:
+    """Крок згортки: накопичена сума + наступна вартість. Друкує кожен крок.
+
+    Args:
+        total: накопичене значення (результат попередніх кроків).
+        fare: наступний елемент послідовності.
+
+    Returns:
+        Нова накопичена сума.
+    """
     print(f"  {total} + {fare} = {total + fare}")
     return total + fare
 
@@ -858,28 +997,61 @@ TypeError: reduce() of empty iterable with no initial value
 У фінальному проєкті `app.py` вибирав команду ланцюжком `if`. Кожна нова команда — ще одна гілка, і функція `run` росте без кінця. Але якщо функції — дані, то «яку функцію викликати для якої команди» — це просто **словник**:
 
 ```python
-def cmd_report(orders):
+# Псевдонім типу: Command — коротке ім'я для «функції, що повертає рядок».
+# ... означає «аргументи будь-які»: report і top приймають чеки, drivers — доставки.
+Command = Callable[..., str]
+
+
+def cmd_report(orders: list[float]) -> str:
+    """Команда report: кількість замовлень і виторг.
+
+    Args:
+        orders: суми чеків, грн.
+
+    Returns:
+        Рядок звіту, наприклад "Замовлень: 3, виторг: 1840.00 грн".
+    """
     return f"Замовлень: {len(orders)}, виторг: {sum(orders):.2f} грн"
 
 
-def cmd_top(orders):
+def cmd_top(orders: list[float]) -> str:
+    """Команда top: найбільший чек.
+
+    Args:
+        orders: суми чеків, грн; не порожній список.
+
+    Returns:
+        Рядок з найбільшим чеком.
+
+    Raises:
+        ValueError: якщо orders порожній (так поводиться max).
+    """
     return f"Найбільший чек: {max(orders):.2f} грн"
 
 
-COMMANDS = {
+COMMANDS: dict[str, Command] = {
     "report": cmd_report,
     "top": cmd_top,
 }
 
 
-def run(command, orders):
+def run(command: str, orders: Sequence[object]) -> str:
+    """Знаходить команду в COMMANDS і виконує її.
+
+    Args:
+        command: назва команди, наприклад "report".
+        orders: дані, які отримає команда.
+
+    Returns:
+        Відповідь команди або текст помилки зі списком доступних команд.
+    """
     handler = COMMANDS.get(command)
     if handler is None:
         return f"Помилка: невідома команда {command}. Є: {', '.join(COMMANDS)}"
     return handler(orders)
 
 
-orders = [540.0, 320.0, 980.0]
+orders: list[float] = [540.0, 320.0, 980.0]
 print(run("report", orders))
 print(run("top", orders))
 print(run("fly", orders))
@@ -900,16 +1072,36 @@ print(run("fly", orders))
 Водій виїхав — клієнта треба повідомити. Як саме — SMS, Telegram чи просто запис у журнал — функція доставки знати не повинна. Вона отримує функцію повідомлення аргументом і **викликає її у потрібний момент**. Таку функцію називають **зворотним викликом** (callback):
 
 ```python
-def dispatch(delivery, notify):
-    """Відправляє водія і повідомляє клієнта через notify(текст)."""
+Notify = Callable[[str], None]              # канал повідомлень: текст -> нічого
+
+
+def dispatch(delivery: Delivery, notify: Notify) -> None:
+    """Відправляє водія і повідомляє клієнта через notify.
+
+    Сама функція не знає, SMS це, Telegram чи список у тесті: це вирішує той, хто викликає.
+
+    Args:
+        delivery: доставка, на яку виїхав водій.
+        notify: callback, який отримає текст повідомлення.
+    """
     notify(f"Замовлення №{delivery.order_id}: водій {delivery.driver} виїхав, {delivery.fare} грн")
 
 
-def notify_sms(text):
+def notify_sms(text: str) -> None:
+    """Канал SMS (тут — друк з позначкою).
+
+    Args:
+        text: текст повідомлення.
+    """
     print("SMS:", text)
 
 
-def notify_telegram(text):
+def notify_telegram(text: str) -> None:
+    """Канал Telegram (тут — друк з позначкою).
+
+    Args:
+        text: текст повідомлення.
+    """
     print("Telegram:", text)
 
 
@@ -925,7 +1117,7 @@ Telegram: Замовлення №2: водій D-1 виїхав, 180 грн
 Новий канал — нова функція, `dispatch` не змінюється. А в тестах замість справжнього SMS можна передати `sent.append` і перевірити, що саме пішло б клієнтові:
 
 ```python
-sent = []
+sent: list[str] = []
 dispatch(deliveries[2], sent.append)
 print(sent)
 ```
@@ -1019,7 +1211,16 @@ from functools import partial
 sorted(pairs, key=itemgetter(1))        # те саме, що key=lambda pair: pair[1]
 
 
-def longer_than(limit, word):
+def longer_than(limit: int, word: str) -> bool:
+    """Чи слово довше за limit літер.
+
+    Args:
+        limit: межа довжини.
+        word: слово для перевірки.
+
+    Returns:
+        True, якщо len(word) > limit.
+    """
     return len(word) > limit
 
 list(filter(partial(longer_than, 4), words))    # ['banana', 'apple']
@@ -1042,20 +1243,34 @@ Callback — лише перший крок. Ті самі «функції як
 Промокоди. Наївно — функція на кожен:
 
 ```python
-def apply_summer10(bill):
+def apply_summer10(bill: float) -> float:
+    """Знижка SUMMER10: мінус 10 %."""
     return bill * 0.9
 
 
-def apply_student15(bill):
+def apply_student15(bill: float) -> float:
+    """Знижка STUDENT15: мінус 15 %."""
     return bill * 0.85
 ```
 
 Функції-близнюки відрізняються одним числом. Можна додати параметр — `apply_discount(bill, percent)`, — але тоді кожне місце виклику має знати відсоток, а реєстр «код → знижка» знову стає ланцюжком `if`. Краще **функція, яка створює** функцію-знижку з потрібним відсотком:
 
 ```python
-def make_discount(percent):
-    """Фабрика: повертає функцію, що знижує чек на percent відсотків."""
-    def apply(bill):
+def make_discount(percent: float) -> Callable[[float], float]:
+    """Фабрика: створює функцію-знижку на percent відсотків.
+
+    Args:
+        percent: знижка у відсотках; створена функція запам'ятовує її (замикання).
+
+    Returns:
+        Функцію bill -> сума зі знижкою, округлена до копійок.
+
+    Examples:
+        >>> make_discount(10)(540.0)
+        486.0
+    """
+    def apply(bill: float) -> float:
+        """Знижує чек на percent відсотків з фабрики."""
         return round(bill * (100 - percent) / 100, 2)
     return apply
 
@@ -1076,7 +1291,7 @@ apply
 Тепер реєстр промокодів — словник, як таблиця команд:
 
 ```python
-PROMO = {
+PROMO: dict[str, Callable[[float], float]] = {
     "SUMMER10": make_discount(10),
     "STUDENT15": make_discount(15),
     "NIGHT5": make_discount(5),
@@ -1117,10 +1332,15 @@ flowchart TD
 Читати змінну з оточення можна вільно. А **змінити**? Лічильник номерів замовлень:
 
 ```python
-def make_counter_broken():
+def make_counter_broken() -> Callable[[], int]:
+    """Зламаний лічильник: без nonlocal виклик піднімає UnboundLocalError.
+
+    Returns:
+        Функцію без аргументів, яка мала б повертати 1, 2, 3, …
+    """
     count = 0
 
-    def next_id():
+    def next_id() -> int:
         count += 1
         return count
 
@@ -1140,10 +1360,24 @@ UnboundLocalError
 Присвоєння `count += 1` робить `count` **локальною** змінною `next_id`, і Python не шукає її в оточенні. А локальна `count` ще не має значення. `nonlocal` каже: це змінна з оточуючої функції, змінюй її там:
 
 ```python
-def make_counter(start=0):
+def make_counter(start: int = 0) -> Callable[[], int]:
+    """Фабрика лічильника: кожен виклик створеної функції повертає наступний номер.
+
+    Args:
+        start: з якого числа почати; перший виклик поверне start + 1.
+
+    Returns:
+        Функцію без аргументів, що повертає 1, 2, 3, … (свій лічильник у кожної).
+
+    Examples:
+        >>> next_order = make_counter()
+        >>> next_order(), next_order()
+        (1, 2)
+    """
     count = start
 
-    def next_id():
+    def next_id() -> int:
+        """Збільшує лічильник з фабрики і повертає нове значення."""
         nonlocal count
         count += 1
         return count
@@ -1185,11 +1419,26 @@ print(other(), new_order_id())
 from functools import partial
 
 
-def discount(percent, bill):
+def discount(percent: float, bill: float) -> float:
+    """Сума чека зі знижкою.
+
+    Порядок параметрів важливий для partial: позиційні аргументи він підставляє зліва.
+
+    Args:
+        percent: знижка у відсотках.
+        bill: сума чека, грн.
+
+    Returns:
+        Сума після знижки, округлена до копійок.
+
+    Examples:
+        >>> discount(10, 540.0)
+        486.0
+    """
     return round(bill * (100 - percent) / 100, 2)
 
 
-summer10_p = partial(discount, 10)            # percent = 10 зафіксовано
+summer10_p: partial[float] = partial(discount, 10)            # percent = 10 зафіксовано
 print(summer10_p(540.0), make_discount(10)(540.0))
 
 expensive_first = partial(sorted, key=lambda d: d.fare, reverse=True)
@@ -1204,12 +1453,21 @@ print([d.order_id for d in expensive_first(deliveries)])
 **`partial` нічого не обчислює під час створення.** Він лише запам'ятовує функцію і зафіксовані аргументи (`.func`, `.args`, `.keywords`). Розрахунок — пізніше, коли новий об'єкт викличуть:
 
 ```python
-def loud_discount(percent, bill):
+def loud_discount(percent: float, bill: float) -> float:
+    """Як discount, але друкує кожен виклик — щоб було видно, коли partial рахує.
+
+    Args:
+        percent: знижка у відсотках.
+        bill: сума чека, грн.
+
+    Returns:
+        Сума після знижки, округлена до копійок.
+    """
     print(f"  рахую: {bill} мінус {percent} %")
     return round(bill * (100 - percent) / 100, 2)
 
 
-promo10 = partial(loud_discount, 10)      # тут нічого не друкується
+promo10: partial[float] = partial(loud_discount, 10)      # тут нічого не друкується
 print("partial створено:", type(promo10).__name__, callable(promo10))
 print(promo10(540.0))
 ```
@@ -1223,11 +1481,19 @@ partial створено: partial True
 **`partial` — не магія.** Те саме можна написати через `def` або `lambda`; `partial` просто коротший і не вигадує нового імені:
 
 ```python
-def summer10_def(bill):
+def summer10_def(bill: float) -> float:
+    """Знижка 10 % — те саме, що partial(discount, 10), але через def.
+
+    Args:
+        bill: сума чека, грн.
+
+    Returns:
+        Сума після знижки 10 %.
+    """
     return discount(10, bill)
 
 
-summer10_lambda = lambda bill: discount(10, bill)
+summer10_lambda: Callable[[float], float] = lambda bill: discount(10, bill)
 print(summer10_p(540.0), summer10_def(540.0), summer10_lambda(540.0))
 ```
 
@@ -1239,8 +1505,8 @@ print(summer10_p(540.0), summer10_def(540.0), summer10_lambda(540.0))
 
 ```python
 promo_percent = 10
-by_lambda = lambda bill: discount(promo_percent, bill)    # читає promo_percent під час ВИКЛИКУ
-by_partial = partial(discount, promo_percent)             # запам'ятав 10 під час СТВОРЕННЯ
+by_lambda: Callable[[float], float] = lambda bill: discount(promo_percent, bill)    # читає promo_percent під час ВИКЛИКУ
+by_partial: partial[float] = partial(discount, promo_percent)             # запам'ятав 10 під час СТВОРЕННЯ
 promo_percent = 50
 print(by_lambda(540.0), by_partial(540.0))
 ```
@@ -1275,21 +1541,50 @@ print(partial(discount, bill=540.0)(10))
 Ціна замовлення проходить кілька кроків: знижка за промокодом, вартість доставки за районом, округлення до гривні. Кожен крок — функція «число → число». А раз функції — дані, **список кроків** — теж дані:
 
 ```python
-def add_fee(bill):
+def add_fee(bill: float) -> float:
+    """Крок конвеєра: додає доставку 80 грн.
+
+    Args:
+        bill: сума, грн.
+
+    Returns:
+        Сума з доставкою.
+    """
     return bill + 80
 
 
-def to_uah(bill):
+def to_uah(bill: float) -> int:
+    """Крок конвеєра: округлює до цілих гривень.
+
+    Args:
+        bill: сума, грн.
+
+    Returns:
+        Найближча ціла кількість гривень.
+    """
     return round(bill)
 
 
-def run_pipeline(value, steps):
+def run_pipeline(value: T, steps: Iterable[Callable[[T], T]]) -> T:
+    """Пропускає значення через кроки по черзі: вихід кроку — вхід наступного.
+
+    Args:
+        value: початкове значення (сума, замовлення, рядок…).
+        steps: функції одного аргументу; кожна повертає значення того самого типу.
+
+    Returns:
+        Значення після останнього кроку; без кроків — value без змін.
+
+    Examples:
+        >>> run_pipeline(540.0, [add_fee, to_uah])
+        620
+    """
     for step in steps:
         value = step(value)
     return value
 
 
-checkout = [PROMO["SUMMER10"], add_fee, to_uah]
+checkout: list[Callable[[float], float]] = [PROMO["SUMMER10"], add_fee, to_uah]
 print(run_pipeline(540.0, checkout))
 print(run_pipeline(540.0, [add_fee, PROMO["SUMMER10"], to_uah]))
 ```
@@ -1324,8 +1619,21 @@ flowchart TD
 `run_pipeline` одразу **виконує** кроки. А іноді потрібна сама **функція** «знижка → доставка → округлення», щоб передати її далі — у `map`, у callback, у словник. Це **композиція**: з кількох функцій зробити одну:
 
 ```python
-def pipe(*steps):
-    """Склеїти кроки в одну функцію: pipe(f, g, h)(x) == h(g(f(x)))."""
+def pipe(*steps: Callable[[T], T]) -> Callable[[T], T]:
+    """Композиція: склеює кроки в одну функцію, pipe(f, g, h)(x) == h(g(f(x))).
+
+    Нічого не рахує під час створення — лише коли результат викличуть.
+
+    Args:
+        *steps: функції одного аргументу в порядку виконання.
+
+    Returns:
+        Нову функцію, що пропускає значення через усі кроки.
+
+    Examples:
+        >>> pipe(add_fee, to_uah)(540.4)
+        620
+    """
     return lambda value: reduce(lambda acc, step: step(acc), steps, value)
 
 
@@ -1348,18 +1656,61 @@ function
 Досі кроки отримували лише ціну. Тепер **замовлення** — словник із сумою, районом і промокодом. А в кроків різні потреби: знижці потрібен **довідник промокодів**, доставці — **тариф**. Проте `run_pipeline` викликає кожен крок **з одним аргументом**: `value = step(value)`.
 
 ```python
-PROMOS = {"SUMMER10": 10, "VIP20": 20, "WELCOME5": 5}                    # конфігурація: правила знижок
+class Order(TypedDict):
+    """Замовлення, що проходить конвеєр.
 
-order = {"total": 540, "district": "Оболонь", "promo": "SUMMER10"}       # дані: приходять під час роботи
+    Attributes:
+        total: сума, грн; кожен крок повертає нове замовлення з новою сумою.
+        district: район доставки.
+        promo: промокод клієнта або None.
+    """
+
+    total: float
+    district: str
+    promo: str | None
 
 
-def validate_order(order):
+Step = Callable[[Order], Order]             # крок конвеєра: замовлення -> нове замовлення
+
+PROMOS: dict[str, int] = {"SUMMER10": 10, "VIP20": 20, "WELCOME5": 5}       # конфігурація: правила знижок
+
+order: Order = {"total": 540, "district": "Оболонь", "promo": "SUMMER10"}   # дані: приходять під час роботи
+
+
+def validate_order(order: Order) -> Order:
+    """Перевіряє, що замовлення можна рахувати.
+
+    Args:
+        order: замовлення.
+
+    Returns:
+        Те саме замовлення без змін.
+
+    Raises:
+        ValueError: якщо сума не більша за нуль.
+    """
     if order["total"] <= 0:
         raise ValueError("порожнє замовлення")
     return order
 
 
-def apply_promo(order, promos):
+def apply_promo(order: Order, promos: dict[str, int]) -> Order:
+    """Знижка за промокодом замовлення.
+
+    Args:
+        order: замовлення; промокод береться з order["promo"].
+        promos: довідник «промокод -> знижка у відсотках» (конфігурація).
+
+    Returns:
+        Нове замовлення зі зниженою сумою; без промокоду — те саме замовлення.
+
+    Raises:
+        ValueError: якщо промокоду немає в довіднику.
+
+    Examples:
+        >>> apply_promo({"total": 100, "district": "Поділ", "promo": "VIP20"}, {"VIP20": 20})["total"]
+        80.0
+    """
     code = order.get("promo")
     if not code:
         return order
@@ -1368,11 +1719,29 @@ def apply_promo(order, promos):
     return {**order, "total": order["total"] * (100 - promos[code]) / 100}
 
 
-def add_delivery(order, fee):
+def add_delivery(order: Order, fee: int) -> Order:
+    """Додає вартість доставки.
+
+    Args:
+        order: замовлення.
+        fee: вартість доставки, грн (конфігурація).
+
+    Returns:
+        Нове замовлення з сумою + fee; вхідне не змінюється.
+    """
     return {**order, "total": order["total"] + fee}
 
 
-def round_total(order, digits=2):
+def round_total(order: Order, digits: int = 2) -> Order:
+    """Округлює суму замовлення.
+
+    Args:
+        order: замовлення.
+        digits: кількість знаків після коми.
+
+    Returns:
+        Нове замовлення з округленою сумою.
+    """
     return {**order, "total": round(order["total"], digits)}
 ```
 
@@ -1389,7 +1758,7 @@ TypeError: apply_promo() missing 1 required positional argument: 'promos'
 `partial` **заздалегідь** підставляє другий аргумент — і всі кроки стають однаковими зовні: «отримай замовлення — поверни замовлення»:
 
 ```python
-CHECKOUT = [
+CHECKOUT: list[Step] = [
     validate_order,
     partial(apply_promo, promos=PROMOS),   # довідник знижок зафіксовано
     partial(add_delivery, fee=80),         # тариф зафіксовано
@@ -1406,7 +1775,7 @@ print(run_pipeline(order, CHECKOUT))
 Ми фіксуємо **не знижку 10 %**, а **довідник** знижок. Конкретний промокод кожне замовлення приносить саме:
 
 ```python
-orders_today = [
+orders_today: list[Order] = [
     {"total": 540, "district": "Оболонь", "promo": "SUMMER10"},
     {"total": 320, "district": "Поділ", "promo": None},
     {"total": 980, "district": "Печерськ", "promo": "VIP20"},
@@ -1424,11 +1793,12 @@ VIP20 -> 864.0
 **Інша конфігурація — той самий код.** Узимку діють інші промокоди. Функції не змінюються, змінюється лише те, що ми «вставили» через `partial`. У реальній системі `PROMOS` прийде з бази даних чи файлу налаштувань — конвеєр переписувати не доведеться:
 
 ```python
-WINTER_PROMOS = {"SNOW15": 15}
-WINTER_CHECKOUT = [validate_order, partial(apply_promo, promos=WINTER_PROMOS),
-                   partial(add_delivery, fee=80), round_total]
+WINTER_PROMOS: dict[str, int] = {"SNOW15": 15}
+WINTER_CHECKOUT: list[Step] = [validate_order, partial(apply_promo, promos=WINTER_PROMOS),
+                               partial(add_delivery, fee=80), round_total]
 
-print(run_pipeline({"total": 540, "district": "Оболонь", "promo": "SNOW15"}, WINTER_CHECKOUT)["total"])
+winter_order: Order = {"total": 540, "district": "Оболонь", "promo": "SNOW15"}
+print(run_pipeline(winter_order, WINTER_CHECKOUT)["total"])
 ```
 
 ```text
@@ -1449,12 +1819,13 @@ print(run_pipeline({"total": 540, "district": "Оболонь", "promo": "SNOW15
 
 ??? success "Розв'язок"
     ```python
-    def add_district_fee(order, fees):
+    def add_district_fee(order: Order, fees: dict[str, int]) -> Order:
+        """Додає вартість доставки за районом; для невідомого району — fees["інше"]."""
         fee = fees.get(order["district"], fees["інше"])
         return {**order, "total": order["total"] + fee}
 
 
-    CHECKOUT_BY_DISTRICT = [
+    CHECKOUT_BY_DISTRICT: list[Step] = [
         validate_order,
         partial(apply_promo, promos=PROMOS),
         partial(add_district_fee, fees=DISTRICT_FEES),
@@ -1468,8 +1839,17 @@ print(run_pipeline({"total": 540, "district": "Оболонь", "promo": "SNOW15
 `run_pipeline` проводить через кроки **одне** значення. А якщо даних мільйон — доставки з файлу чи БД? Збирати їх у список, потім ще один список після фільтра, потім ще один після `map` — дорого. `map`, `filter` і генератори ліниві, тож з них складається **конвеєр для потоку**. Обгорнемо кроки так, щоб вони друкували свої виклики:
 
 ```python
-def trace(name, fn):
-    def wrapped(x):
+def trace(name: str, fn: Callable[[T], R]) -> Callable[[T], R]:
+    """Обгортка, що друкує кожен виклик fn — щоб бачити, у якому порядку йдуть елементи.
+
+    Args:
+        name: підпис у друці, наприклад "знижка".
+        fn: функція одного аргументу, яку обгортаємо.
+
+    Returns:
+        Функцію з тим самим входом і результатом, що й fn, але з друком виклику.
+    """
+    def wrapped(x: T) -> R:
         print(f"  {name}({x})")
         return fn(x)
     return wrapped
@@ -1507,8 +1887,15 @@ print("список:", sys.getsizeof([x * 2 for x in big]), "байт")
 print("map:   ", sys.getsizeof(map(lambda x: x * 2, big)), "байт")
 
 
-def delivery_stream(n):
-    """Генератор: мільйон доставок, але в пам'яті — завжди одна."""
+def delivery_stream(n: int) -> Iterator[Delivery]:
+    """Генератор: n доставок, але в пам'яті — завжди одна.
+
+    Args:
+        n: скільки доставок видати.
+
+    Yields:
+        Delivery по одній.
+    """
     for i in range(n):
         yield Delivery(i, "Поділ", 100 + i % 300, "D-1")
 
@@ -1530,16 +1917,36 @@ map:    48 байт
 Конвеєр працює, лише якщо кожен крок **чистий** (урок 8): отримує значення, повертає нове й нічого не змінює навколо. Крок, який змінює вхідний список, ламає все, що йде після нього — і все, що використовує той самий список:
 
 ```python
-def add_packaging_bad(items):
+def add_packaging_bad(items: list[str]) -> list[str]:
+    """НЕчиста функція (антиприклад): змінює вхідний список.
+
+    Args:
+        items: позиції кошика — список буде змінено!
+
+    Returns:
+        Той самий об'єкт items з доданим пакетом.
+    """
     items.append("пакет")
     return items
 
 
-def add_packaging(items):
+def add_packaging(items: list[str]) -> list[str]:
+    """Чиста функція: повертає НОВИЙ кошик з пакетом, вхідний не змінює.
+
+    Args:
+        items: позиції кошика.
+
+    Returns:
+        Новий список: items + ["пакет"].
+
+    Examples:
+        >>> add_packaging(["борщ"])
+        ['борщ', 'пакет']
+    """
     return items + ["пакет"]
 
 
-cart = ["борщ", "вареники"]
+cart: list[str] = ["борщ", "вареники"]
 print(add_packaging(cart), cart)
 print(add_packaging_bad(cart), cart)
 ```
@@ -1564,22 +1971,38 @@ from datetime import datetime
 shift_total = 0
 
 
-def add_to_shift(fare):                      # змінює глобальну змінну
+def add_to_shift(fare: int) -> int:                      # змінює глобальну змінну
+    """НЕчиста: додає fare до глобального виторгу зміни і повертає його."""
     global shift_total
     shift_total += fare
     return shift_total
 
 
-def fee_logged(district):                    # друкує — це теж ефект
+def fee_logged(district: str) -> int:                    # друкує — це теж ефект
+    """НЕчиста: те саме, що fee_for, але ще й друкує."""
     print("  рахую доставку:", district)
     return fee_for(district)
 
 
-def night_fee(district):                     # прихований вхід — годинник
+def night_fee(district: str) -> int:                     # прихований вхід — годинник
+    """НЕчиста: уночі (з 22:00) доставка вдвічі дорожча; годину читає сама."""
     return fee_for(district) * (2 if datetime.now().hour >= 22 else 1)
 
 
-def surge_fee(district, hour):               # усе, від чого залежить, — в аргументах
+def surge_fee(district: str, hour: int) -> int:          # усе, від чого залежить, — в аргументах
+    """Чиста: вартість доставки в район о годині hour; з 22:00 — удвічі дорожча.
+
+    Args:
+        district: район доставки.
+        hour: година замовлення, 0–23.
+
+    Returns:
+        Вартість доставки, грн.
+
+    Examples:
+        >>> surge_fee("Поділ", 23), surge_fee("Поділ", 12)
+        (120, 60)
+    """
     return fee_for(district) * (2 if hour >= 22 else 1)
 
 
@@ -1618,17 +2041,27 @@ AttributeError: can't set attribute
 from functools import wraps
 
 
-def log_calls(func):
+def log_calls(func: Callable[P, R]) -> Callable[P, R]:
+    """Декоратор: друкує кожен виклик func з аргументами і результатом.
+
+    Args:
+        func: функція, яку обгортаємо.
+
+    Returns:
+        Обгортку з тією самою сигнатурою (P) і типом результату (R);
+        @wraps зберігає ім'я та докстрінг func.
+    """
     @wraps(func)
-    def wrapper(*args):
-        result = func(*args)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        result = func(*args, **kwargs)
         print(f"{func.__name__}{args} -> {result}")
         return result
     return wrapper
 
 
 @log_calls
-def add_fee_logged(bill):
+def add_fee_logged(bill: float) -> float:
+    """Додає доставку 80 грн; кожен виклик логується декоратором."""
     return bill + 80
 
 
@@ -1650,8 +2083,15 @@ from functools import lru_cache
 
 
 @lru_cache(maxsize=128)
-def route_minutes(district):
-    """Нібито повільний запит до сервісу карт."""
+def route_minutes(district: str) -> int:
+    """Нібито повільний запит до сервісу карт; результат кешується.
+
+    Args:
+        district: район призначення (хешований аргумент — ключ кешу).
+
+    Returns:
+        Час у дорозі, хв; для невідомого району — 40.
+    """
     print(f"  рахую маршрут до {district}...")
     return {"Поділ": 15, "Оболонь": 25, "Печерськ": 20}.get(district, 40)
 
@@ -1703,8 +2143,13 @@ flowchart LR
 from collections import Counter
 
 
-def close_shift_mixed(deliveries):
-    totals = Counter()
+def close_shift_mixed(deliveries: Iterable[Delivery]) -> None:
+    """Антиприклад: рахує виторг водіїв І одразу «надсилає» SMS — ядро змішане з краєм.
+
+    Args:
+        deliveries: доставки за зміну.
+    """
+    totals: Counter[str] = Counter()
     for d in deliveries:
         totals[d.driver] += d.fare
     for driver in sorted(totals):
@@ -1714,16 +2159,28 @@ def close_shift_mixed(deliveries):
 Перевірити суми можна, лише перехопивши `print`; для Telegram доведеться скопіювати підрахунок. Розріжемо: **ядро** рахує й повертає тексти, **край** лише надсилає — через callback:
 
 ```python
-def shift_messages(deliveries):
-    """Чисте ядро: доставки -> тексти повідомлень. Нічого не надсилає."""
-    totals = Counter()
+def shift_messages(deliveries: Iterable[Delivery]) -> list[str]:
+    """Чисте ядро: доставки -> тексти повідомлень водіям. Нічого не надсилає.
+
+    Args:
+        deliveries: доставки за зміну.
+
+    Returns:
+        Тексти «позивний: за зміну N грн», відсортовані за позивним; [] для порожньої зміни.
+    """
+    totals: Counter[str] = Counter()
     for d in deliveries:
         totals[d.driver] += d.fare
     return [f"{driver}: за зміну {totals[driver]} грн" for driver in sorted(totals)]
 
 
-def close_shift(deliveries, notify):
-    """Край: тут і тільки тут побічний ефект."""
+def close_shift(deliveries: Iterable[Delivery], notify: Notify) -> None:
+    """Край: тут і тільки тут побічний ефект — надсилання.
+
+    Args:
+        deliveries: доставки за зміну.
+        notify: канал, яким надіслати кожне повідомлення.
+    """
     for text in shift_messages(deliveries):
         notify(text)
 
@@ -1752,23 +2209,46 @@ SMS: D-3: за зміну 500 грн
 Зберемо все разом: реєстр промокодів, вартість доставки за районом, конвеєр і команди.
 
 ```python linenums="1" hl_lines="2 6 7 8 12 13 22 25 31 32 33"
-FEES = {"Поділ": 60, "Оболонь": 80, "Печерськ": 90}
+FEES: dict[str, int] = {"Поділ": 60, "Оболонь": 80, "Печерськ": 90}
 
 
-def make_fee(district):
-    """Фабрика: крок конвеєра, що додає вартість доставки в район."""
+def make_fee(district: str) -> Callable[[float], float]:
+    """Фабрика: крок конвеєра, що додає вартість доставки в район.
+
+    Перевірка району — під час СТВОРЕННЯ кроку, а не під час кожного виклику.
+
+    Args:
+        district: район доставки; має бути в FEES.
+
+    Returns:
+        Функцію bill -> bill + доставка в район.
+
+    Raises:
+        ValueError: якщо в район не доставляємо.
+    """
     if district not in FEES:
         raise ValueError(f"не доставляємо в район {district}")
     fee = FEES[district]
 
-    def add(bill):
+    def add(bill: float) -> float:
         return bill + fee
     return add
 
 
-def checkout_steps(promo_code, district):
-    """Кроки для замовлення: знижка (якщо є промокод) → доставка → гривні."""
-    steps = []
+def checkout_steps(promo_code: str | None, district: str) -> list[Callable[[float], float]]:
+    """Кроки для замовлення: знижка (якщо є промокод) → доставка → гривні.
+
+    Args:
+        promo_code: промокод або None.
+        district: район доставки.
+
+    Returns:
+        Список кроків для run_pipeline.
+
+    Raises:
+        ValueError: якщо промокод недійсний або в район не доставляємо.
+    """
+    steps: list[Callable[[float], float]] = []
     if promo_code:
         if promo_code not in PROMO:
             raise ValueError(f"промокод {promo_code} не дійсний")
@@ -1778,7 +2258,24 @@ def checkout_steps(promo_code, district):
     return steps
 
 
-def checkout(bill, promo_code, district):
+def checkout(bill: float, promo_code: str | None, district: str) -> float:
+    """Рахує суму до сплати: знижка → доставка → округлення до гривень.
+
+    Args:
+        bill: сума чека кафе, грн.
+        promo_code: промокод або None.
+        district: район доставки.
+
+    Returns:
+        Сума до сплати в цілих гривнях.
+
+    Raises:
+        ValueError: якщо промокод недійсний або в район не доставляємо.
+
+    Examples:
+        >>> checkout(540.0, "SUMMER10", "Оболонь")
+        566
+    """
     return run_pipeline(bill, checkout_steps(promo_code, district))
 
 
@@ -1814,8 +2311,24 @@ for bill, code, district in CHECKOUT_CASES:
 У циклі вище `try/except` і `print` живуть у коді, що викликає `checkout`, — і кожне нове місце виклику (бот, сайт, звіт) повторить цю обробку. Передамо **дві** функції: для успіху й для помилки. Обчислення лише вирішує, **в який канал** віддати результат. Це callback, тільки на дві колії; підхід називають railway-oriented programming:
 
 ```python
-def place_order(bill, promo_code, district, on_success, on_error):
-    """Рахує замовлення і віддає результат в один із двох каналів."""
+def place_order(
+    bill: float,
+    promo_code: str | None,
+    district: str,
+    on_success: Callable[[float], None],
+    on_error: Callable[[str], None],
+) -> None:
+    """Рахує замовлення і віддає результат в один із двох каналів.
+
+    Ловить лише ValueError (некоректне замовлення); інші винятки — баги, їх не ховаємо.
+
+    Args:
+        bill: сума чека кафе, грн.
+        promo_code: промокод або None.
+        district: район доставки.
+        on_success: callback для суми до сплати.
+        on_error: callback для тексту помилки.
+    """
     try:
         total = checkout(bill, promo_code, district)
     except ValueError as error:
@@ -1824,7 +2337,8 @@ def place_order(bill, promo_code, district, on_success, on_error):
         on_success(total)
 
 
-accepted, rejected = [], []
+accepted: list[float] = []
+rejected: list[str] = []
 for bill, code, district in CHECKOUT_CASES:
     place_order(bill, code, district, accepted.append, rejected.append)
 print("прийнято:", accepted)
