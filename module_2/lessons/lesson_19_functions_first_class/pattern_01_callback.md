@@ -16,7 +16,12 @@
 Є функція, яка обробляє дані:
 
 ```python
-def process_data(data):
+def process_data(data: int) -> None:
+    """Подвоює число і друкує результат.
+
+    Args:
+        data: вхідне число.
+    """
     result = data * 2
     print(f"Результат: {result}")
 ```
@@ -37,7 +42,13 @@ def process_data(data):
 Перше, що спадає на думку — додати параметр `mode`:
 
 ```python
-def process_data(data, mode):
+def process_data(data: int, mode: str) -> None:
+    """Подвоює число і робить з результатом те, що каже mode.
+
+    Args:
+        data: вхідне число.
+        mode: "print", "save" або "api" — і кожен новий варіант = ще один elif.
+    """
     result = data * 2
 
     if mode == "print":
@@ -100,11 +111,27 @@ def process_data(data, mode):
 ## 🤯 Крок 5 — Злом: передаємо функцію
 
 ```python
-def handle_result(result):
+from collections.abc import Callable
+
+
+def handle_result(result: int) -> None:
+    """Callback: друкує результат.
+
+    Args:
+        result: готовий результат обробки.
+    """
     print(f"Результат: {result}")
 
+
 # Передаємо функцію як аргумент — БЕЗ дужок!
-def process_data(data, handler):
+def process_data(data: int, handler: Callable[[int], None]) -> None:
+    """Подвоює число і віддає результат у handler.
+
+    Args:
+        data: вхідне число.
+        handler: callback — функція, що приймає int і нічого не повертає;
+            process_data викличе її, щойно результат буде готовий.
+    """
     result = data * 2
     handler(result)      # викликаємо тоді, коли готово
 
@@ -115,6 +142,8 @@ process_data(10, handle_result)   # Результат: 20
 Зупинись і перечитай рядок `handler(result)`.
 
 `process_data` не знає, що таке `handle_result`. Вона знає лише одне: «є якась функція, і я маю викликати її з результатом». **Що саме вона зробить — не моя справа.**
+
+**Тип callback-а** записують через `Callable`: `Callable[[int], None]` читається як «функція, що приймає один `int` і нічого не повертає». У квадратних дужках — типи аргументів, після коми — тип результату. Це і є контракт: підійде **будь-яка** функція з такою сигнатурою — `handle_result`, `save_result`, навіть `results.append`.
 
 ---
 
@@ -192,7 +221,7 @@ process_data(10, handle_result)
 ❓ **Питання:**
 Що станеться, якщо `handle_result()` повертає `None`, і `process_data` спробує викликати цей `None` як функцію?
 
-> Відповідь: `TypeError: 'NoneType' object is not callable`. Python скаже, що `None` не можна викликати.
+> Відповідь: `TypeError: 'NoneType' object is not callable`. Python скаже, що `None` не можна викликати. (У нашому прикладі ти побачиш `TypeError` навіть раніше: `handle_result()` без аргументу падає з `missing 1 required positional argument` ще до того, як `process_data` почне роботу.) Редактор з анотаціями підкреслить обидві помилки ще до запуску: `None` — не `Callable[[int], None]`.
 
 ---
 
@@ -206,24 +235,44 @@ process_data(10, handle_result)
 У реальних системах обробка може завершитись успіхом або помилкою. Callback можна мати два:
 
 ```python
-def process_data(data, on_success, on_error):
+from collections.abc import Callable
+
+
+def process_data(
+    data: str,
+    on_success: Callable[[int], None],
+    on_error: Callable[[str], None],
+) -> None:
+    """Перетворює рядок (наприклад, з форми) на число, подвоює і віддає в один із двох каналів.
+
+    Args:
+        data: рядок з числом, наприклад "10".
+        on_success: callback для результату.
+        on_error: callback для тексту помилки.
+    """
     try:
-        result = data * 2
-        on_success(result)          # викликаємо якщо все ок
-    except Exception as e:
-        on_error(str(e))            # викликаємо якщо щось пішло не так
+        result = int(data) * 2
+    except ValueError as e:
+        on_error(str(e))            # викликаємо, якщо щось пішло не так
+    else:
+        on_success(result)          # викликаємо, якщо все ок
 
 
-def success(result):
+def success(result: int) -> None:
+    """Канал успіху: друкує результат."""
     print(f"✅ Успіх: {result}")
 
-def error(msg):
+
+def error(msg: str) -> None:
+    """Канал помилки: друкує текст помилки."""
     print(f"❌ Помилка: {msg}")
 
 
-process_data(10, on_success=success, on_error=error)   # ✅ Успіх: 20
-process_data("x", on_success=success, on_error=error)  # ❌ Помилка: ...
+process_data("10", on_success=success, on_error=error)   # ✅ Успіх: 20
+process_data("x", on_success=success, on_error=error)    # ❌ Помилка: invalid literal for int() with base 10: 'x'
 ```
+
+Ловимо лише `ValueError` — очікувану помилку некоректних даних. Помилку **всередині** `on_success` (баг у callback-у) `try` не ховає: вона виконується в `else`, поза `try`.
 
 `process_data` не знає, що робити з успіхом і помилкою. Вона знає лише **коли** щось трапилось — і делегує реакцію.
 
@@ -302,7 +351,7 @@ Callback — один з найпоширеніших патернів у Python
 Усі приклади нижче — на тих самих даних:
 
 ```python
-words = ["banana", "fig", "apple", "date"]
+words: list[str] = ["banana", "fig", "apple", "date"]
 ```
 
 У кожному рядку одна й та сама ідея: **ти передаєш функцію без дужок, а вбудована функція сама викликає її для кожного елемента**. Готова функція (`len`, `str.upper`), `lambda` чи твоя власна `def` — для неї все одно, аби це був callable.
@@ -334,8 +383,8 @@ list(map(str.upper, words))             # ['BANANA', 'FIG', 'APPLE', 'DATE']
 list(map(lambda w: w[0], words))        # ['b', 'f', 'a', 'd']
 
 # два списки → callback з двома параметрами
-prices = [100, 250, 80]
-qty = [2, 1, 5]
+prices: list[int] = [100, 250, 80]
+qty: list[int] = [2, 1, 5]
 list(map(lambda p, q: p * q, prices, qty))   # [200, 250, 400]
 ```
 
@@ -357,7 +406,7 @@ all(w.islower() for w in words)         # True  — усі малими літе
 ### `zip` — сам callback не приймає, але працює в парі з ними
 
 ```python
-pairs = list(zip(words, map(len, words)))
+pairs: list[tuple[str, int]] = list(zip(words, map(len, words)))
 # [('banana', 6), ('fig', 3), ('apple', 5), ('date', 4)]
 
 sorted(pairs, key=lambda pair: pair[1], reverse=True)
@@ -387,7 +436,7 @@ from itertools import groupby, takewhile, dropwhile
 for length, group in groupby(sorted(words, key=len), key=len):
     print(length, list(group))          # 3 ['fig'] / 4 ['date'] / 5 ['apple'] / 6 ['banana']
 
-nums = [3, 8, 12, 4, 20]
+nums: list[int] = [3, 8, 12, 4, 20]
 list(takewhile(lambda n: n < 10, nums))     # [3, 8] — бере, поки предикат True
 list(dropwhile(lambda n: n < 10, nums))     # [12, 4, 20] — пропускає, поки True
 ```
@@ -402,7 +451,20 @@ sorted(pairs, key=itemgetter(1))        # те саме, що key=lambda pair: p
 # [('fig', 3), ('date', 4), ('apple', 5), ('banana', 6)]
 
 
-def longer_than(limit, word):
+def longer_than(limit: int, word: str) -> bool:
+    """Предикат: чи слово довше за limit літер.
+
+    Args:
+        limit: межа довжини.
+        word: слово для перевірки.
+
+    Returns:
+        True, якщо len(word) > limit.
+
+    Examples:
+        >>> longer_than(4, "apple")
+        True
+    """
     return len(word) > limit
 
 # partial налаштовує функцію двох аргументів під callback одного аргументу
@@ -451,7 +513,8 @@ df["discounted"] = df["price"].apply(lambda x: x * 0.9)
 ```python
 import tkinter as tk
 
-def on_click():
+def on_click() -> None:
+    """Callback кнопки: Tkinter викличе його без аргументів після натискання."""
     print("Кнопку натиснуто!")
 
 button = tk.Button(text="Click me", command=on_click)  # on_click — callback
@@ -496,20 +559,32 @@ Callbacks    → підключають конкретну поведінку
 Напиши функцію `process_number(n, callback)` і три callback-функції:
 
 ```python
-def process_number(n, callback):
+from collections.abc import Callable
+
+
+def process_number(n: int, callback: Callable[[int], None]) -> None:
+    """Обчислює щось з n і передає результат у callback.
+
+    Args:
+        n: вхідне число.
+        callback: функція, що отримає результат.
+    """
     # обчисли щось з n і передай у callback
     pass
 
-def print_result(result):
-    # виведи результат
+
+def print_result(result: int) -> None:
+    """Callback: виводить результат."""
     pass
 
-def square_result(result):
-    # виведи квадрат результату
+
+def square_result(result: int) -> None:
+    """Callback: виводить квадрат результату."""
     pass
 
-def cube_result(result):
-    # виведи куб результату
+
+def cube_result(result: int) -> None:
+    """Callback: виводить куб результату."""
     pass
 ```
 
