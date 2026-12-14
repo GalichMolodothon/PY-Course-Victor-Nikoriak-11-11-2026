@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Як працює функціональний дизайн</title>
+<style>
+/* «Машинний зал», як у «Як тече запит» (урок 32) і «Як працюють форми» (урок 35). Урок 19: функціональний дизайн. Працює офлайн. */
+:root {
+  --paper: #F3F0E7; --card: #FBF9F3; --ink: #15213B; --muted: #4D5872; --line: #D8D1BF;
+  --tape: #EFE3A8; --tape-edge: #CDBB6E;
+  --signal: #2F6FB5; --signal-soft: #DCE7F5;
+  --hot: #C9581C; --hot-ink: #A4440F; --hot-soft: #FBE6D6;
+  --ok: #2E7D4F; --ok-soft: #DDEFE3; --bad: #B3261E; --bad-soft: #F8DEDC;
+  --warn: #8A6A00; --warn-soft: #F6EDC8;
+  --display: 'Rubik', 'Segoe UI', Arial, sans-serif;
+  --body: 'Nunito', 'Segoe UI', Verdana, sans-serif;
+  --mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 18px; line-height: 1.5; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+code, .mono { font-family: var(--mono); }
+code { font-size: .9em; background: rgba(21,33,59,.07); padding: 1px 6px; border-radius: 6px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+header.top { display: flex; align-items: center; gap: 16px; padding: 14px 28px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
+.brand { font-family: var(--display); font-weight: 600; font-size: 18px; }
+.sect { font-size: 14px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--hot-ink); }
+.counter { margin-left: auto; font-family: var(--mono); font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+main { overflow: auto; }
+.stage { max-width: 1240px; margin: 0 auto; padding: 40px 28px 48px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: start; }
+.stage.wide { grid-template-columns: 1fr; }
+.text { display: flex; flex-direction: column; gap: 16px; }
+.eyebrow { font-size: 14px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--hot-ink); margin: 0; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(44px, 6vw, 76px); line-height: 1.02; font-weight: 600; }
+h2 { font-size: clamp(30px, 3.4vw, 42px); line-height: 1.12; font-weight: 600; }
+h3 { font-size: 20px; font-weight: 600; line-height: 1.25; }
+p { margin: 0; max-width: 62ch; }
+.lead { font-size: 20px; color: var(--muted); }
+.note { font-size: 15px; color: var(--muted); }
+.key { font-weight: 800; }
+.tip { border-left: 4px solid var(--hot); background: var(--hot-soft); padding: 12px 16px; border-radius: 0 10px 10px 0; font-size: 16px; }
+.tip.blue { border-color: var(--signal); background: var(--signal-soft); }
+.tip.green { border-color: var(--ok); background: var(--ok-soft); }
+
+.widget { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 0 rgba(21,33,59,.04), 0 12px 30px -18px rgba(21,33,59,.25); min-width: 0; }
+.wlabel { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--signal); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn { border: 2px solid var(--ink); background: var(--ink); color: #F8F6EF; padding: 9px 16px; border-radius: 10px; font-weight: 700; font-size: 16px; cursor: pointer; transition: transform .12s, background .12s; }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(1px); }
+.btn.ghost { background: transparent; color: var(--ink); }
+.btn.sel { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.info { background: var(--signal-soft); color: var(--signal); }
+.pill.wait { background: #ECE8DC; color: var(--muted); }
+.pill.hot { background: var(--hot-soft); color: var(--hot-ink); }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+
+.log, .raw { font-family: var(--mono); font-size: 14px; background: var(--ink); color: #E9EDF5; border-radius: 12px; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; margin: 0; }
+.log { min-height: 110px; white-space: pre; overflow-x: auto; word-break: normal; }
+.raw .dim, .log .dim { color: #9AA6BF; }
+.raw .ok, .log .ok { color: #8FD3A7; }
+.raw .warn, .log .warn { color: #F4B183; }
+.raw .bad, .log .bad { color: #FF9C94; }
+.raw .hl { background: rgba(244,177,131,.25); border-radius: 4px; }
+.raw .ln { display: block; padding: 0 4px; border-radius: 4px; cursor: default; }
+.raw .ln.pick { background: rgba(143,211,167,.22); }
+
+.caption { background: var(--paper); border-radius: 12px; padding: 14px 16px; font-size: 17px; min-height: 84px; }
+.caption b { color: var(--hot-ink); }
+.steps { display: flex; gap: 6px; }
+.steps i { flex: 1; height: 6px; border-radius: 3px; background: #E3DDCC; }
+.steps i.on { background: var(--hot); }
+.field { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.field input, .field select { font: inherit; font-size: 18px; font-family: var(--mono); padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--ink); min-width: 0; }
+.field input.wide { flex: 1; min-width: 240px; }
+.range { display: grid; grid-template-columns: 170px 1fr 80px; gap: 10px; align-items: center; font-size: 15px; }
+.range input { width: 100%; }
+.range b { font-family: var(--mono); text-align: right; }
+.big { font-family: var(--display); font-size: 44px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.stats { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; }
+.stat { display: flex; flex-direction: column; gap: 4px; }
+.stat .sl { font-size: 13px; color: var(--muted); font-weight: 700; }
+
+/* journey */
+.chain { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+.node { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 4px; align-items: center; transition: border-color .25s, background .25s, transform .25s; min-height: 118px; }
+.node .ic { font-size: 26px; line-height: 1; }
+.node .nt { font-family: var(--display); font-weight: 600; font-size: 15px; line-height: 1.2; }
+.node .nd { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.node.on { border-color: var(--hot); background: var(--hot-soft); transform: translateY(-4px); }
+.node.done { border-color: var(--ok); }
+
+/* wire: client — server with a flying packet */
+.wire { position: relative; height: 150px; background: var(--paper); border-radius: 14px; display: grid; grid-template-columns: 120px 1fr 120px; align-items: center; padding: 0 12px; }
+.box { background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 10px 6px; text-align: center; font-weight: 800; font-size: 14px; z-index: 1; }
+.box .ic { font-size: 28px; display: block; }
+.lane-line { height: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px); margin: 0 6px; }
+.packet { position: absolute; top: 40px; left: 130px; padding: 4px 10px; border-radius: 8px; font-family: var(--mono); font-size: 13px; background: var(--signal); color: #fff; white-space: nowrap; opacity: 0; transition: left 1.1s cubic-bezier(.5,.1,.3,1), opacity .2s; z-index: 2; }
+.packet.back { background: var(--ok); top: 92px; }
+.packet.err { background: var(--bad); }
+
+/* tables */
+.tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tbl th { text-align: left; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 2px solid var(--line); }
+.tbl td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl tr.click { cursor: pointer; }
+.tbl tr.click:hover td { background: var(--signal-soft); }
+.tbl tr.sel td { background: var(--hot-soft); }
+.m { font-family: var(--mono); font-weight: 700; font-size: 13px; padding: 1px 7px; border-radius: 6px; }
+.m.GET { background: var(--signal-soft); color: var(--signal); }
+.m.POST { background: var(--ok-soft); color: var(--ok); }
+.m.PATCH { background: var(--warn-soft); color: var(--warn); }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.card { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.card h3 { font-size: 19px; }
+.card.pickable { cursor: pointer; text-align: left; }
+.card.pickable:hover { border-color: var(--signal); }
+.card.sel { border-color: var(--hot); background: var(--hot-soft); }
+
+/* URL parts */
+.urlparts { display: flex; flex-wrap: wrap; font-family: var(--mono); font-size: 19px; gap: 2px; }
+.urlparts span { padding: 6px 4px 22px; border-radius: 8px; position: relative; }
+.urlparts span::after { content: attr(data-l); position: absolute; left: 4px; bottom: 2px; font-family: var(--body); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.u-scheme { background: var(--signal-soft); } .u-scheme::after { color: var(--signal); }
+.u-host { background: var(--hot-soft); } .u-host::after { color: var(--hot-ink); }
+.u-port { background: var(--warn-soft); } .u-port::after { color: var(--warn); }
+.u-path { background: var(--ok-soft); } .u-path::after { color: var(--ok); }
+.u-query { background: #EDE3F5; } .u-query::after { color: #6A3E8F; }
+
+/* timeline */
+.tl { display: flex; flex-direction: column; gap: 3px; }
+.tl-row { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.tl-track { position: relative; height: 12px; background: #ECE8DC; border-radius: 4px; }
+.tl-bar { position: absolute; top: 0; height: 12px; border-radius: 4px; background: var(--signal); }
+.tl-bar.hs { background: var(--hot); }
+.tl-axis { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--muted); padding-left: 44px; }
+
+/* clock */
+.clock { display: flex; align-items: center; gap: 18px; }
+.dial { width: 110px; height: 110px; border-radius: 50%; border: 4px solid var(--ink); position: relative; background: #fff; flex: none; }
+.dial .hand { position: absolute; left: 50%; top: 50%; width: 4px; height: 44px; background: var(--hot); transform-origin: 50% 0; border-radius: 2px; margin-left: -2px; }
+.dial .cap { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ink); }
+
+/* quiz */
+.q { font-family: var(--display); font-size: 24px; font-weight: 600; line-height: 1.25; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt { text-align: left; padding: 14px 16px; border-radius: 12px; border: 2px solid var(--line); background: #fff; cursor: pointer; font-weight: 700; }
+.opt:hover { border-color: var(--signal); }
+.opt.right { border-color: var(--ok); background: var(--ok-soft); }
+.opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.fb { min-height: 60px; font-size: 17px; }
+details.reveal { background: var(--signal-soft); border-radius: 12px; padding: 10px 14px; }
+details.reveal summary { cursor: pointer; font-weight: 800; color: var(--signal); }
+details.reveal[open] summary { margin-bottom: 8px; }
+
+/* summary */
+.sumlist { display: flex; flex-direction: column; gap: 14px; }
+.sumrow { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; font-size: 22px; font-family: var(--display); font-weight: 500; line-height: 1.3; }
+.sumrow .sn { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #F8F6EF; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+
+/* footer nav */
+footer.nav { display: flex; align-items: center; gap: 14px; padding: 12px 28px; border-top: 1px solid var(--line); background: var(--card); }
+.dots { display: flex; gap: 6px; flex: 1; justify-content: center; flex-wrap: wrap; }
+.dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--tape-edge); background: var(--tape); cursor: pointer; padding: 0; }
+.dot.on { background: var(--ink); border-color: var(--ink); }
+.dot.sec { margin-left: 10px; }
+.hint { font-size: 13px; color: var(--muted); }
+
+.scene-enter { animation: enter .35s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+.pop { animation: pop .3s ease-out; }
+@media (max-width: 900px) {
+  .stage { grid-template-columns: 1fr; gap: 28px; padding: 24px 16px 32px; }
+  .chain { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .opts { grid-template-columns: 1fr; }
+  .range { grid-template-columns: 1fr 1fr 60px; }
+  footer.nav .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* --- додатки для «Як працює Django» --- */
+.tree { font-family: var(--mono); font-size: 15px; display: flex; flex-direction: column; gap: 2px; }
+.tree button { text-align: left; background: transparent; border: 0; padding: 3px 8px; border-radius: 6px; cursor: pointer; white-space: pre; }
+.tree button:hover { background: var(--signal-soft); }
+.tree button.sel { background: var(--hot-soft); font-weight: 700; }
+.tree .dirn { color: var(--muted); padding: 3px 8px; white-space: pre; }
+.flow { display: flex; flex-direction: column; gap: 6px; }
+.flow .node { min-height: 0; flex-direction: row; text-align: left; gap: 12px; padding: 8px 12px; }
+.flow .node .ic { font-size: 22px; width: 30px; text-align: center; }
+.flow .node .nd { font-size: 13px; }
+.onion { display: flex; flex-direction: column; gap: 4px; }
+.layer { font-family: var(--mono); font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 2px solid var(--line); background: #fff; display: flex; justify-content: space-between; gap: 8px; transition: background .2s, border-color .2s; }
+.layer.in { border-color: var(--signal); background: var(--signal-soft); }
+.layer.out { border-color: var(--ok); background: var(--ok-soft); }
+.layer.core { border-color: var(--hot); background: var(--hot-soft); justify-content: center; font-weight: 700; }
+.mvt { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+.mvt .card { text-align: center; align-items: center; }
+.mvt .letter { font-family: var(--display); font-size: 54px; font-weight: 600; line-height: 1; color: var(--hot); }
+.code { font-family: var(--mono); font-size: 14px; background: var(--ink); color: #E9EDF5; border-radius: 12px; padding: 12px 14px; white-space: pre; overflow-x: auto; margin: 0; }
+.code .ln { display: block; padding: 0 4px; border-radius: 4px; cursor: pointer; }
+.code .ln:hover { background: rgba(255,255,255,.07); }
+.code .ln.pick { background: rgba(244,177,131,.28); }
+.code .dim { color: #9AA6BF; } .code .ok { color: #8FD3A7; } .code .warn { color: #F4B183; } .code .bad { color: #FF9C94; }
+.queries { display: flex; flex-wrap: wrap; gap: 3px; min-height: 30px; }
+.queries i { width: 12px; height: 18px; border-radius: 3px; background: var(--bad); display: inline-block; }
+.queries i.one { background: var(--ok); }
+.preview { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 14px 18px; font-family: Georgia, serif; }
+.preview h4 { margin: 0 0 8px; font-size: 22px; }
+.preview ul { margin: 0; padding-left: 20px; }
+.route { display: grid; grid-template-columns: 70px 1fr; gap: 8px 14px; align-items: start; }
+.route .ls { font-family: var(--mono); font-weight: 700; color: var(--hot-ink); }
+a { color: var(--signal); }
+@media (max-width: 900px) { .mvt { grid-template-columns: 1fr; } }
+
+/* схема флову форми (урок 35) */
+.fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fn { display: flex; gap: 10px; align-items: center; text-align: left; background: #fff; border: 2px solid var(--line); border-left-width: 6px; border-radius: 12px; padding: 8px 10px; cursor: pointer; transition: opacity .2s, border-color .2s, background .2s, transform .2s; font-size: 14px; line-height: 1.25; }
+.fn .ic { font-size: 22px; line-height: 1; }
+.fn .nd { font-size: 12px; color: var(--muted); }
+.fn.c-m { border-left-color: var(--signal); }
+.fn.c-g { border-left-color: #2693ad; }
+.fn.c-s { border-left-color: var(--ok); }
+.fn.c-e { border-left-color: var(--bad); }
+.fn.off { opacity: .3; }
+.fn.done { background: var(--ok-soft); }
+.fn.on { border-color: var(--hot); background: var(--hot-soft); transform: translateX(4px); opacity: 1; }
+@media (max-width: 900px) { .fgrid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <span class="brand">Як працює функціональний дизайн</span>
+    <span class="sect" id="sect"></span>
+    <span class="counter" id="counter"></span>
+  </header>
+  <main id="main"></main>
+  <footer class="nav">
+    <button class="btn ghost" id="prev" type="button">← Назад</button>
+    <div class="dots" id="dots"></div>
+    <span class="hint">клавіші ← →</span>
+    <button class="btn" id="next" type="button">Далі →</button>
+  </footer>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#x27;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const BOOK = 'https://nikoriakviktor.github.io/PY-Course-Victor-Nikoriak-11-11-2026/modules/m2/lesson_19/';
+const REPO = 'https://github.com/NikoriakViktor/PY-Course-Victor-Nikoriak-11-11-2026/blob/main/module_2/lessons/lesson_19_functions_first_class/';
+const FD = 'https://www.pearson.com/en-us/subject-catalog/p/functional-design-principles-patterns-and-practices/P200000010857/9780138176396';
+const FD_OR = 'https://www.oreilly.com/library/view/functional-design-principles/9780138176518/';
+const FD_GH = 'https://github.com/unclebob/FunctionalDesign';
+const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+const codeLines = (lines, id) => `<pre class="code"${id ? ` id="${id}"` : ''}>${lines.map((l, i) => `<span class="ln" data-i="${i}">${l[1] ? `<span class="${l[1]}">${esc(l[0])}</span>` : esc(l[0])}</span>`).join('')}</pre>`;
+
+/* ---------- Python-подібна модель конвеєра (та сама логіка, що в ноутбуці) ---------- */
+/* число пам'ятає, int воно чи float — як у Python: 540 → 486.0 → 566.0, а 320 → 400 */
+const num = (v, f) => ({ v, f });
+const pyNum = n => n.f ? (Number.isInteger(n.v) ? n.v.toFixed(1) : String(n.v)) : String(n.v);
+const pyStr = s => s === null ? 'None' : `'${s}'`;
+const pyOrder = o => `{'total': ${pyNum(o.total)}, 'district': ${pyStr(o.district)}, 'promo': ${pyStr(o.promo)}}`;
+const PROMOS = { SUMMER10: 10, VIP20: 20, WELCOME5: 5 };
+const WINTER_PROMOS = { SNOW15: 15 };
+const STEP = {
+  validate_order: (o) => { if (o.total.v <= 0) throw new Error('ValueError: порожнє замовлення'); return o; },
+  apply_promo: (o, promos) => {
+    if (!o.promo) return o;
+    if (!(o.promo in promos)) throw new Error(`ValueError: невідомий промокод: ${o.promo}`);
+    return { ...o, total: num(o.total.v * (100 - promos[o.promo]) / 100, true) };
+  },
+  add_delivery: (o, fee) => ({ ...o, total: num(o.total.v + fee, o.total.f) }),
+  round_total: (o) => ({ ...o, total: num(Math.round(o.total.v * 100) / 100, o.total.f) }),
+};
+/* прогнати замовлення: повертає трасу [{step, before, after|error}] */
+function runCheckout(order, promos, fee = 80, extra = []) {
+  const steps = [
+    ['validate_order', o => STEP.validate_order(o)],
+    ['apply_promo', o => STEP.apply_promo(o, promos)],
+    ['add_delivery', o => STEP.add_delivery(o, fee)],
+    ['round_total', o => STEP.round_total(o)],
+    ...extra,
+  ];
+  const trace = []; let cur = order;
+  for (const [name, fn] of steps) {
+    try { const next = fn(cur); trace.push({ name, before: cur, after: next, same: next === cur }); cur = next; }
+    catch (e) { trace.push({ name, before: cur, error: e.message }); return { trace, error: e.message }; }
+  }
+  return { trace, result: cur };
+}
+const mkOrder = (total, district, promo) => ({ total: num(total, false), district, promo });
+
+/* ---------- сцени ---------- */
+const S = [];
+const add = (id, section, render) => S.push({ id, section, render });
+
+/* 1. Титул */
+add('start', 'Архітектура', (el) => {
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Урок 19 · Модуль 2 · Функціональне програмування</p>
+    <h1>Як працює функціональний дизайн</h1>
+    <p class="lead">Сервіс доставки «Смачно + Таксі» росте: промокоди, тарифи, нові команди, SMS і Telegram. Сьогодні проєктуємо його як <span class="key">потік перетворень даних</span>.</p>
+    <p>Замовлення — це дані. Знижки й тарифи — конфігурація. Обчислення — чисті функції, кожна робить одну операцію. А друк, SMS і база — на краях програми.</p>
+    <p class="tip">Головне речення: <span class="key">правила знижок і тарифів не зашиті в алгоритм обробки</span>. Узимку прийдуть нові промокоди — код конвеєра не зміниться.</p>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Оформи замовлення — подивись, що вийде</span>
+    <div class="field"><span style="width:110px">Сума</span><input id="t" type="number" value="540" style="width:130px"></div>
+    <div class="field"><span style="width:110px">Район</span><select id="d"><option>Оболонь</option><option>Поділ</option><option>Печерськ</option></select></div>
+    <div class="field"><span style="width:110px">Промокод</span><select id="p"><option value="SUMMER10">SUMMER10</option><option value="VIP20">VIP20</option><option value="WELCOME5">WELCOME5</option><option value="">— без промокоду</option><option value="FREE100">FREE100 (такого нема)</option></select></div>
+    <div class="controls"><button class="btn" id="go" type="button">Оформити</button></div>
+    <pre class="raw" id="raw"><span class="dim">… натисни «Оформити»</span></pre>
+    <div class="caption" id="cap">Замовлення пройде чотири кроки: перевірка → промокод → доставка 80 грн → округлення.</div>
+  </div>`;
+  $('#go', el).onclick = () => {
+    const o = mkOrder(Math.trunc(+$('#t', el).value || 0), $('#d', el).value, $('#p', el).value || null);
+    const r = runCheckout(o, PROMOS);
+    const lines = [`<span class="dim">order =</span> ${esc(pyOrder(o))}`];
+    r.trace.forEach(s => lines.push(s.error ? `<span class="bad">${s.name} → ${esc(s.error)}</span>` : `<span class="dim">${s.name.padEnd(15)}</span> total = <span class="ok">${pyNum(s.after.total)}</span>${s.same ? ' <span class="dim">(те саме замовлення)</span>' : ''}`));
+    $('#raw', el).innerHTML = lines.join('\n');
+    $('#cap', el).innerHTML = r.error
+      ? `Крок <b>${r.trace.at(-1).name}</b> підняв виняток — замовлення не оформлено. Що з цим робити (показати клієнту, записати в лог), вирішує <b>оболонка</b>, а не ядро.`
+      : `До сплати <b>${pyNum(r.result.total)} грн</b>. Кожен крок повернув <b>нове</b> замовлення, а <code>order</code> лишився як був: <code>${esc(pyNum(o.total))}</code>.`;
+  };
+});
+
+/* 2. Книга Мартіна */
+add('book', 'Архітектура', (el) => {
+  const CH = [
+    ['1', 'Immutability', 'значення не змінюють — створюють нове', '{**order, "total": ...}, NamedTuple, tuple', 'Чисті функції і незмінність'],
+    ['2', 'Persistent Data', 'нова версія замість зміни старої', 'кожен крок конвеєра повертає нове замовлення', 'partial у конвеєрі'],
+    ['4', 'Laziness', 'рахувати лише тоді, коли потрібно', 'генератори, map, filter, islice', 'Лінивий конвеєр'],
+    ['5', 'Statefulness', 'стан — лише там, де без нього ніяк', 'nonlocal, кеш, запис у базу — на краях', 'nonlocal, Чисте ядро'],
+    ['11', 'Data Flow', 'програма як потік перетворень даних', 'конвеєр Order → Order', 'Конвеєр з функцій'],
+    ['12', 'SOLID', 'SRP, OCP, DIP у функціях', 'COMMANDS, CHECKOUT, close_shift(…, notify)', 'Словник команд, Чисте ядро'],
+    ['13', 'Tests', 'чисту функцію перевіряють без моків', 'assert surge_fee("Поділ", 23) == 120', 'Чисте ядро, вправа 3'],
+    ['16', 'Design Patterns Review', 'Command, Decorator, Adapter, Abstract Factory', 'словник команд, декоратор, partial, фабрика', 'розділи 5–10'],
+  ];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Основа уроку</p>
+    <h2>Robert C. Martin · <i>Functional Design</i></h2>
+    <p class="lead">Uncle Bob порівнює звичні ООП-рішення на Java з функціональними на Clojure і переглядає SOLID та патерни проєктування з функціонального погляду. Ми беремо <span class="key">ідеї</span> і пишемо їх на Python.</p>
+    <p>${link(FD, '📘 Functional Design: Principles, Patterns, and Practices')} (Addison-Wesley, 2023) · ${link(FD_OR, "O'Reilly")} · ${link(FD_GH, 'код прикладів (Clojure)')}</p>
+    <p class="tip blue">«Functional Core, Imperative Shell» — назва Гері Бернгардта (2012). У Мартіна ця думка — «сегрегація змінності» в <i>Clean Architecture</i>, розділ 6.</p>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Розділи книги → що це в Python → де в уроці</span>
+    <table class="tbl"><thead><tr><th>Розділ</th><th>Ідея</th></tr></thead><tbody>
+      ${CH.map((c, i) => `<tr class="click" data-i="${i}"><td class="mono">${c[0]}. ${esc(c[1])}</td><td>${esc(c[2])}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="caption" id="cap">Натисни на рядок.</div>
+  </div>`;
+  $$('tr.click', el).forEach(r => r.onclick = () => {
+    $$('tr.click', el).forEach(x => x.classList.toggle('sel', x === r));
+    const c = CH[+r.dataset.i];
+    $('#cap', el).innerHTML = `<b>${esc(c[0])}. ${esc(c[1])}</b>: ${esc(c[2])}.<br>У Python: <code>${esc(c[3])}</code>.<br>В уроці: «${esc(c[4])}».`;
+  });
+});
+
+/* 3. Карта архітектури */
+add('map', 'Архітектура', (el) => {
+  const N = {
+    input: ['📥', 'Вхідні дані', 'order: сума, район, промокод', 'Щоразу <b>нові</b>: приходять із сайту, бота, файлу.', ['order = {"total": 540, "district": "Оболонь",', '         "promo": "SUMMER10"}'], 'Дані — лише дані: без поведінки.'],
+    config: ['🗂️', 'Конфігурація', 'PROMOS, тариф доставки', 'Правила, що змінюються <b>рідко</b>. У реальній системі прийдуть з бази чи файлу налаштувань.', ['PROMOS = {"SUMMER10": 10, "VIP20": 20, "WELCOME5": 5}', 'fee = 80'], 'Нові промокоди — нова конфігурація, а не новий код.'],
+    build: ['🧩', 'Збирання конвеєра', 'список кроків + partial', '<code>partial</code> прив\'язує конфігурацію до функції <b>наперед</b>. Після цього всі кроки мають один інтерфейс.', ['CHECKOUT = [', '    validate_order,', '    partial(apply_promo, promos=PROMOS),', '    partial(add_delivery, fee=80),', '    round_total,', ']'], 'Розділ 9 · «partial у конвеєрі».'],
+    core: ['⚙️', 'Чисте ядро', 'validate → promo → delivery → round', 'Чисті функції <b>Order → Order</b>: без print, бази, мережі й годинника. Перевіряються одним <code>assert</code>.', ['run_pipeline(order, CHECKOUT)', '# {\'total\': 566.0, \'district\': \'Оболонь\', ...}'], 'Розділи 2, 8, 11.'],
+    shell: ['📤', 'Оболонка з ефектами', 'print, SMS, база, оплата', 'Ефекти — <b>тільки тут</b>, на краю. Канал виводу передається аргументом (callback).', ['close_shift(deliveries, notify_sms)', 'close_shift(deliveries, notify_telegram)'], 'Розділи 6 і 11.'],
+  };
+  const ORDER = ['input', 'config', 'build', 'core', 'shell'];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Цільова архітектура</p>
+    <h2>П'ять частин оформлення замовлення</h2>
+    <p class="lead">Натисни частину — побачиш, що в ній лежить і в якому розділі уроку ми її збудуємо.</p>
+    <div class="sumlist" style="gap:10px">
+      <div class="sumrow" style="font-size:17px"><span class="sn">1</span><span><b>Дані окремо від поведінки.</b> <code>order</code> — дані, функції вирішують, що з ними робити.</span></div>
+      <div class="sumrow" style="font-size:17px"><span class="sn">2</span><span><b>Кожен крок повертає новий результат.</b> Вхідне замовлення не змінюється.</span></div>
+      <div class="sumrow" style="font-size:17px"><span class="sn">3</span><span><b>Залежності — через аргументи.</b> Функція знижки не ходить у базу і не друкує.</span></div>
+    </div>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Схема (натисни)</span>
+    <div class="flow" id="g">${ORDER.map((k, i) => `<button type="button" class="node fn ${k === 'core' ? 'c-s' : k === 'shell' ? 'c-e' : 'c-m'}" data-k="${k}"><span class="ic">${N[k][0]}</span><span><b>${esc(N[k][1])}</b><br><span class="nd">${esc(N[k][2])}</span></span></button>${i < ORDER.length - 1 ? '<div style="text-align:center;color:var(--muted)">▼</div>' : ''}`).join('')}</div>
+    <h3 id="nt"></h3><p id="nl"></p><pre class="log" id="nc" style="min-height:0"></pre><p class="tip blue" id="nn"></p>
+  </div>`;
+  const show = k => {
+    $$('.fn', el).forEach(b => b.classList.toggle('on', b.dataset.k === k));
+    const n = N[k];
+    $('#nt', el).textContent = `${n[0]} ${n[1]}`; $('#nl', el).innerHTML = n[3]; $('#nc', el).textContent = n[4].join('\n'); $('#nn', el).innerHTML = n[5];
+  };
+  $$('.fn', el).forEach(b => b.onclick = () => show(b.dataset.k)); show('core');
+});
+
+/* 4. Контракт Order → Order */
+add('contract', 'Архітектура', (el) => {
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Контракт конвеєра</p>
+    <h2>Order → Order</h2>
+    <p class="lead">Після налаштування <b>всі</b> кроки однакові зовні: приймають замовлення — повертають замовлення. Тому конвеєр може бути будь-якої довжини.</p>
+    <table class="tbl"><thead><tr><th>Рівень</th><th>Відповідальність</th></tr></thead><tbody>
+      <tr><td><code>apply_promo</code></td><td>реалізує <b>правило</b> знижки</td></tr>
+      <tr><td><code>partial</code></td><td><b>прив'язує</b> довідник промокодів до функції</td></tr>
+      <tr><td><code>run_pipeline</code></td><td><b>керує послідовністю</b>; не знає, що таке знижка</td></tr>
+    </tbody></table>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Що буде, якщо порушити контракт?</span>
+    <div class="tabs"><button class="btn ghost t" data-k="bad" type="button">apply_promo як є</button><button class="btn ghost t" data-k="ok" type="button">partial(apply_promo, promos=PROMOS)</button></div>
+    <pre class="code" id="c"></pre>
+    <pre class="raw" id="o"></pre>
+    <div class="caption" id="cap"></div>
+  </div>`;
+  const V = {
+    bad: [['run_pipeline(order, [validate_order, apply_promo, round_total])'], '<span class="bad">TypeError: apply_promo() missing 1 required positional argument: \'promos\'</span>', '<code>run_pipeline</code> викликає кожен крок з <b>одним</b> аргументом. <code>apply_promo(order, promos)</code> хоче два — контракт порушено.'],
+    ok: [['run_pipeline(order, [validate_order,', '                     partial(apply_promo, promos=PROMOS),', '                     partial(add_delivery, fee=80),', '                     round_total])'], `<span class="ok">{'total': 566.0, 'district': 'Оболонь', 'promo': 'SUMMER10'}</span>`, '<code>partial</code> наперед підставив <code>promos</code> — крок знову «замовлення → замовлення». <code>run_pipeline</code> не змінився.'],
+  };
+  const show = k => { $$('.t', el).forEach(b => b.classList.toggle('sel', b.dataset.k === k)); $('#c', el).textContent = V[k][0].join('\n'); $('#o', el).innerHTML = V[k][1]; $('#cap', el).innerHTML = V[k][2]; };
+  $$('.t', el).forEach(b => b.onclick = () => show(b.dataset.k)); show('bad');
+});
+
+/* 5. Маршрут уроку */
+add('route', 'Архітектура', (el) => {
+  const R = [
+    ['I', '1', 'Функціональний підхід', 'імперативно чи функціонально', 'fp'],
+    ['I', '2', 'Чисті функції і незмінність', 'проблема з присвоєнням, fee_for, кошик', 'assign'],
+    ['II', '3–7', 'Функція як об\'єкт', 'key=, lambda, map, filter, Counter, словник команд, callback, фабрика', 'object'],
+    ['III', '8, 10', 'Конвеєр і композиція', 'data → data, лінивість, декоратор навколо кроку', 'flow'],
+    ['III', '9', 'partial', 'конфігурація наперед, дані — під час виклику', 'partial'],
+    ['IV', '11', 'Чисте ядро, ефекти на краях', 'SOLID у збудованому коді', 'core'],
+    ['✓', '12', 'Практика', 'розібраний приклад CHECKOUT, вправи', 'materials'],
+  ];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Маршрут уроку</p>
+    <h2>Від окремих функцій — до системи</h2>
+    <p class="lead">Інструменти з'являються не списком, а як відповідь на проблему архітектури. Натисни крок — перейдеш до його екрана.</p>
+    <p class="tip green">Наприкінці ти маєш пояснити: що таке чиста функція, навіщо не змінювати вхідні дані, як будується конвеєр, що фіксує <code>partial</code> і чому бізнес-правила живуть окремо від бази й API.</p>
+  </div>
+  <div class="widget">
+    <div class="flow">${R.map(r => `<button type="button" class="node fn c-m" data-go="${r[4]}"><span class="ic"><span class="pill info">${r[0]}</span></span><span><b>${esc(r[1])}. ${esc(r[2])}</b><br><span class="nd">${esc(r[3])}</span></span></button>`).join('')}</div>
+  </div>`;
+  $$('[data-go]', el).forEach(b => b.onclick = () => go(S.findIndex(s => s.id === b.dataset.go)));
+});
+
+/* ===== Частина I ===== */
+/* 6. Імперативно чи функціонально */
+add('fp', 'I. Ідеї', (el) => {
+  const F = [230, 180, 270, 150];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 1 · Функціональний підхід</p>
+    <h2>Описати «як» чи описати «що»</h2>
+    <p class="lead">Задача: скільки коштують усі дорогі доставки (від 200 грн), якщо до кожної додати збір 20 грн? <code>fares = [230, 180, 270, 150]</code></p>
+    <p>Імперативно змінна <code>expensive_sum</code> змінюється на кожному кроці. Функціонально — дані проходять крізь три перетворення, і жодна змінна не змінюється.</p>
+    <p class="tip blue">Python мультипарадигмовий: comprehension <code>sum(fare + 20 for fare in fares if fare >= 200)</code> — теж функціональний стиль.</p>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Імперативно: крок за кроком</span>
+    ${codeLines([['expensive_sum = 0'], ['for fare in fares:'], ['    if fare >= 200:'], ['        expensive_sum += fare + 20'], ['print(expensive_sum)']])}
+    <table class="tbl" id="tb"><thead><tr><th>fare</th><th>fare ≥ 200?</th><th>expensive_sum</th></tr></thead><tbody></tbody></table>
+    <div class="controls"><button class="btn" id="f" type="button">Крок →</button><button class="btn ghost" id="r" type="button">Спочатку</button></div>
+    <span class="wlabel">Функціонально: три перетворення</span>
+    <pre class="raw">fares                         <span class="dim">[230, 180, 270, 150]</span>
+filter(lambda f: f >= 200)    <span class="ok">[230, 270]</span>
+map(lambda f: f + 20)         <span class="ok">[250, 290]</span>
+sum(...)                      <span class="ok">540</span></pre>
+  </div>`;
+  let i = 0, total = 0;
+  const step = () => {
+    if (i >= F.length) return;
+    const f = F[i], ok = f >= 200; if (ok) total += f + 20;
+    $('#tb tbody', el).insertAdjacentHTML('beforeend', `<tr class="pop"><td class="mono">${f}</td><td>${ok ? '<span class="pill ok">так</span>' : '<span class="pill wait">ні</span>'}</td><td class="mono">${total}${ok ? ` <span class="note">(+${f + 20})</span>` : ''}</td></tr>`);
+    i++; if (i === F.length) $('#f', el).disabled = true;
+  };
+  $('#f', el).onclick = step;
+  $('#r', el).onclick = () => { i = 0; total = 0; $('#tb tbody', el).innerHTML = ''; $('#f', el).disabled = false; };
+});
+
+/* 7. Проблема з присвоєнням */
+add('assign', 'I. Ідеї', (el) => {
+  let draft = 540, calls = 0;
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 2 · Чисті функції · Martin, ch. 1 «The Problem with Assignment»</p>
+    <h2>Той самий виклик — інша відповідь</h2>
+    <p class="lead"><code>checkout_in_place</code> змінює вхідне замовлення, читає глобальний довідник і друкує. <code>checkout_total</code> отримує все аргументами і лише повертає.</p>
+    <table class="tbl"><thead><tr><th></th><th>in_place</th><th>total</th></tr></thead><tbody>
+      <tr><td>вхідні дані</td><td>змінює</td><td>не чіпає</td></tr>
+      <tr><td>залежності</td><td>глобальний DISCOUNTS</td><td>аргумент discounts</td></tr>
+      <tr><td>повтор</td><td>інша відповідь</td><td>та сама</td></tr>
+      <tr><td>перевірка</td><td>перехоплювати print</td><td><code>assert … == 566.0</code></td></tr>
+    </tbody></table>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Виклич кілька разів поспіль</span>
+    <div class="controls"><button class="btn" id="a" type="button">checkout_in_place(draft)</button><button class="btn" id="b" type="button">checkout_total(…)</button><button class="btn ghost" id="r" type="button">draft = 540</button></div>
+    <pre class="log" id="log"></pre>
+    <div class="stats"><div class="stat"><span class="sl">draft["total"] зараз</span><span class="big" id="dv">540</span></div></div>
+    <div class="caption" id="cap">Спершу спрогнозуй: що надрукує другий виклик <code>checkout_in_place</code>?</div>
+  </div>`;
+  const out = (s) => { const l = $('#log', el); l.innerHTML += s + '\n'; l.scrollTop = l.scrollHeight; };
+  const fmt = v => Number.isInteger(v) ? v.toFixed(1) : String(v);
+  $('#a', el).onclick = () => {
+    draft = draft * 90 / 100 + 80; calls++;
+    out(`До сплати: <span class="${calls > 1 ? 'bad' : 'ok'}">${fmt(draft)}</span>`);
+    $('#dv', el).textContent = fmt(draft);
+    $('#cap', el).innerHTML = calls > 1 ? 'Знижку й доставку застосовано <b>до вже порахованої суми</b>: функція змінила дані, які їй не належать.' : 'Перший виклик — 566.0. А другий?';
+  };
+  $('#b', el).onclick = () => { out(`<span class="ok">566.0</span> <span class="dim">(свіжий draft, вхідні дані не змінено)</span>`); $('#cap', el).innerHTML = 'Чиста функція: той самий вхід → той самий результат, і нічого навколо не змінилось.'; };
+  $('#r', el).onclick = () => { draft = 540; calls = 0; $('#log', el).innerHTML = ''; $('#dv', el).textContent = '540'; };
+});
+
+/* 8. Яка функція чиста */
+add('pure', 'I. Ідеї', (el) => {
+  const hour = new Date().getHours();
+  const F = [
+    ['fee_for(district)', 'return {"Поділ": 60, "Оболонь": 80}.get(district, 100)', true, 'Результат залежить лише від аргументу, нічого не змінює. Еталон.'],
+    ['add_to_shift(fare)', 'global shift_total; shift_total += fare', false, `Змінює глобальну змінну: <code>add_to_shift(230), add_to_shift(230)</code> → <code>230 460</code>.`],
+    ['fee_logged(district)', 'print("рахую доставку:", district); return fee_for(district)', false, 'Результат правильний, але друк — це побічний ефект.'],
+    ['night_fee(district)', 'return fee_for(district) * (2 if datetime.now().hour >= 22 else 1)', false, `Прихований вхід — годинник. Зараз ${hour} год: результат ${hour >= 22 ? 'подвоєний' : 'звичайний'}, а тест, що пройшов удень, упаде вночі.`],
+    ['surge_fee(district, hour)', 'return fee_for(district) * (2 if hour >= 22 else 1)', true, 'Годину передають аргументом. <code>assert surge_fee("Поділ", 23) == 120</code>. Прийом: <b>прихований вхід зроби аргументом</b>.'],
+  ];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 2 · Чиста функція</p>
+    <h2>Дві умови разом</h2>
+    <p class="lead">1. Той самий вхід → той самий результат.<br>2. Немає побічних ефектів: не змінює аргументи й глобальні змінні, не друкує, не пише у файл чи базу, не надсилає SMS.</p>
+    <div class="stats"><div class="stat"><span class="sl">Вгадано</span><span class="big" id="sc">0 / ${F.length}</span></div></div>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Чиста чи ні? Спершу відповідь — потім пояснення</span>
+    <div class="cards" style="grid-template-columns:1fr">${F.map((f, i) => `<div class="card" data-i="${i}"><b class="mono">${esc(f[0])}</b><span class="mono note">${esc(f[1])}</span><div class="controls"><button class="btn ghost y" type="button">чиста</button><button class="btn ghost n" type="button">нечиста</button></div><span class="fb note"></span></div>`).join('')}</div>
+  </div>`;
+  let score = 0;
+  $$('.card', el).forEach(c => {
+    const f = F[+c.dataset.i]; let done = false;
+    const ans = v => { if (done) return; done = true; const ok = v === f[2]; if (ok) score++; $('#sc', el).textContent = `${score} / ${F.length}`; if (ok) c.classList.add('sel'); else c.style.borderColor = 'var(--bad)'; $('.fb', c).innerHTML = `<b>${ok ? 'Так.' : 'Ні.'}</b> ${f[2] ? 'Чиста.' : 'Нечиста.'} ${f[3]}`; };
+    $('.y', c).onclick = () => ans(true); $('.n', c).onclick = () => ans(false);
+  });
+});
+
+/* 9. Незмінність */
+add('immut', 'I. Ідеї', (el) => {
+  let cart = ['борщ', 'вареники'];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 2 · Незмінність</p>
+    <h2>Не змінюй — створи нове</h2>
+    <p class="lead"><code>add_packaging</code> повертає <b>новий</b> список. <code>add_packaging_bad</code> дописує в <b>той самий</b> — і ламає все, що використовує цей кошик.</p>
+    ${codeLines([['def add_packaging(items):'], ['    return items + ["пакет"]          # новий список', 'ok'], [''], ['def add_packaging_bad(items):'], ['    items.append("пакет")              # змінює вхідний', 'bad'], ['    return items']])}
+    <p class="tip blue"><code>Delivery</code> — <code>NamedTuple</code>: <code>d.fare = 0</code> → <code>AttributeError</code>. «Змінити» = створити нову: <code>d._replace(fare=200)</code>.</p>
+  </div>
+  <div class="widget">
+    <span class="wlabel">cart = ["борщ", "вареники"]</span>
+    <div class="controls"><button class="btn" id="a" type="button">add_packaging(cart)</button><button class="btn" id="b" type="button">add_packaging_bad(cart)</button><button class="btn ghost" id="r" type="button">Новий кошик</button></div>
+    <pre class="log" id="log"></pre>
+    <div class="caption" id="cap">Після кожного виклику дивись на два значення: що <b>повернула</b> функція і що тепер у <code>cart</code>.</div>
+  </div>`;
+  const py = a => `[${a.map(x => `'${x}'`).join(', ')}]`;
+  const out = s => { $('#log', el).innerHTML += s + '\n'; };
+  $('#a', el).onclick = () => { const r = [...cart, 'пакет']; out(`повернула ${esc(py(r))}   <span class="ok">cart = ${esc(py(cart))}</span>`); $('#cap', el).innerHTML = 'Кошик <b>не змінився</b> — скільки б разів не викликали.'; };
+  $('#b', el).onclick = () => { cart.push('пакет'); out(`повернула ${esc(py(cart))}   <span class="bad">cart = ${esc(py(cart))}</span>`); $('#cap', el).innerHTML = 'Кошик змінився. Повтори — пакетів стане більше: той самий виклик, інший результат.'; };
+  $('#r', el).onclick = () => { cart = ['борщ', 'вареники']; $('#log', el).innerHTML = ''; };
+});
+
+/* ===== Частина II ===== */
+/* 10. Функція — це об'єкт */
+add('object', 'II. Функція як об\'єкт', (el) => {
+  const W = [
+    ['Ім\'я без дужок', 'print(type(fee_for))', "<class 'function'>", 'Сама функція — об\'єкт, як 540 — об\'єкт int.'],
+    ['З дужками', 'print(fee_for("Поділ"))', '60', 'Виклик: результат функції.'],
+    ['У змінну', 'delivery_fee = fee_for\nprint(delivery_fee("Оболонь"), delivery_fee is fee_for)', '80 True', 'Два ярлики одного об\'єкта.'],
+    ['У список', 'for summary in [len, sum, max]:\n    print(summary.__name__, summary([540.0, 320.0, 980.0]))', 'len 3\nsum 1840.0\nmax 980.0', 'Список функцій — можна пройти циклом.'],
+    ['У словник', 'COMMANDS = {"report": cmd_report, "top": cmd_top}\nprint(COMMANDS["top"]([540.0, 320.0, 980.0]))', 'Найбільший чек: 980.00 грн', 'Словник команд — розділ 5.'],
+    ['Як аргумент', 'dispatch(deliveries[0], notify_sms)', 'SMS: Замовлення №1: водій D-3 виїхав, 230 грн', 'Callback — розділ 6.'],
+    ['Повернути з функції', 'summer10 = make_discount(10)\nprint(summer10(540.0))', '486.0', 'Фабрика — розділ 7.'],
+  ];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 3</p>
+    <h2>Функція — це об'єкт</h2>
+    <p class="lead">Функцію можна покласти в змінну, список, словник, передати в іншу функцію і повернути з функції. Такі об'єкти називають <span class="key">об'єктами першого класу</span>.</p>
+    <p class="tip"><code>fee_for</code> — сама функція. <code>fee_for()</code> — її <b>результат</b>. Передаєш callback — без дужок!</p>
+  </div>
+  <div class="widget">
+    <div class="tabs">${W.map((w, i) => `<button class="btn ghost t" data-i="${i}" type="button">${esc(w[0])}</button>`).join('')}</div>
+    <pre class="code" id="c"></pre><pre class="raw" id="o"></pre><div class="caption" id="cap"></div>
+  </div>`;
+  const show = i => { $$('.t', el).forEach(b => b.classList.toggle('sel', +b.dataset.i === i)); $('#c', el).textContent = W[i][1]; $('#o', el).textContent = W[i][2]; $('#cap', el).textContent = W[i][3]; };
+  $$('.t', el).forEach(b => b.onclick = () => show(+b.dataset.i)); show(0);
+});
+
+/* 11. Вбудовані функції вищого порядку */
+add('hof', 'II. Функція як об\'єкт', (el) => {
+  const T = [
+    ['sorted key=', 'sorted(deliveries, key=lambda d: d.fare)', '[d.order_id ...] → [4, 2, 1, 3]', 'key= — функція «за чим порівнювати»: sorted викликає її для кожного елемента.'],
+    ['max key=', 'max(deliveries, key=lambda d: d.fare)', "Delivery(order_id=3, district='Оболонь', fare=270, driver='D-3')", 'Той самий key= працює в min і max.'],
+    ['map', 'list(map(lambda fare: fare + 20, fares))', '[250, 200, 290, 170]', 'Застосувати функцію до кожного. map ледачий — list(...) забирає результати.'],
+    ['filter', 'list(filter(lambda fare: fare >= 200, fares))', '[230, 270]', 'Лишити ті, для кого предикат істинний.'],
+    ['zip', 'list(zip(order_ids, drivers))', "[(1, 'D-3'), (2, 'D-1'), (3, 'D-3'), (4, 'D-2')]", 'Зшити елементи з однаковим номером.'],
+    ['any / all', 'any(d.district == "Поділ" for d in deliveries), all(f > 100 for f in fares)', '(True, True)', 'Питання «так/ні» до всієї послідовності; зупиняються рано.'],
+    ['reduce', 'reduce(lambda total, fare: total + fare, fares, 0)', '830', 'Згорнути в одне значення своєю операцією. Початкове значення — завжди.'],
+    ['Counter', 'Counter(d.district for d in deliveries)', "Counter({'Оболонь': 2, 'Поділ': 1, 'Печерськ': 1})", 'Готова згортка для підрахунку.'],
+    ['defaultdict', 'groups = defaultdict(list)\nfor d in deliveries:\n    groups[d.driver].append(d.order_id)', "{'D-3': [1, 3], 'D-1': [2], 'D-2': [4]}", 'Фабрика list — функція як аргумент: викликається, лише коли ключа нема.'],
+  ];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 4 · Функції вищого порядку</p>
+    <h2>Функція, що приймає функцію</h2>
+    <p class="lead">Дані — доставки за зміну. Обери інструмент — побачиш код і справжній результат.</p>
+    <pre class="raw">Delivery(1, "Оболонь", 230, "D-3")
+Delivery(2, "Поділ",   180, "D-1")
+Delivery(3, "Оболонь", 270, "D-3")
+Delivery(4, "Печерськ", 150, "D-2")</pre>
+  </div>
+  <div class="widget">
+    <div class="tabs">${T.map((w, i) => `<button class="btn ghost t" data-i="${i}" type="button">${esc(w[0])}</button>`).join('')}</div>
+    <pre class="code" id="c"></pre><pre class="raw" id="o"></pre><div class="caption" id="cap"></div>
+  </div>`;
+  const show = i => { $$('.t', el).forEach(b => b.classList.toggle('sel', +b.dataset.i === i)); $('#c', el).textContent = T[i][1]; $('#o', el).textContent = T[i][2]; $('#cap', el).textContent = T[i][3]; };
+  $$('.t', el).forEach(b => b.onclick = () => show(+b.dataset.i)); show(0);
+});
+
+/* 12. setdefault vs defaultdict */
+add('accum', 'II. Функція як об\'єкт', (el) => {
+  let mode = 'set', carts = {}, made = 0;
+  const ACT = [['client_1', 'борщ'], ['client_1', 'вареники'], ['client_2', 'узвар']];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 4.9 · Словник, що накопичує</p>
+    <h2>Значення чи функція, що його створить?</h2>
+    <p class="lead"><code>setdefault(key, Cart())</code> отримує <b>готовий об'єкт</b> — і створює його при <b>кожному</b> виклику. <code>defaultdict(Cart)</code> отримує <b>функцію-фабрику</b> і викликає її, лише коли ключа нема.</p>
+    <p class="tip blue">Ключ — з яким об'єктом працюємо. Значення — його стан і операції: <code>[]</code> → <code>.append</code>, <code>set()</code> → <code>.add</code>, <code>0</code> → <code>+= 1</code>, <code>Cart()</code> → <code>.add_product</code>.</p>
+  </div>
+  <div class="widget">
+    <div class="tabs"><button class="btn ghost m" data-k="set" type="button">carts.setdefault(…, Cart())</button><button class="btn ghost m" data-k="dd" type="button">defaultdict(Cart)</button></div>
+    <div class="controls">${ACT.map((a, i) => `<button class="btn a" data-i="${i}" type="button">${a[0]} ← ${a[1]}</button>`).join('')}</div>
+    <pre class="code" id="c"></pre>
+    <div class="stats"><div class="stat"><span class="sl">створено Cart()</span><span class="big" id="mk">0</span></div><div class="stat"><span class="sl">клієнтів</span><span class="big" id="cl">0</span></div></div>
+    <pre class="raw" id="o">{}</pre>
+  </div>`;
+  const render = () => {
+    $$('.m', el).forEach(b => b.classList.toggle('sel', b.dataset.k === mode));
+    $('#mk', el).textContent = made; $('#cl', el).textContent = Object.keys(carts).length;
+    $('#o', el).textContent = `{${Object.entries(carts).map(([k, v]) => `'${k}': [${v.map(x => `'${x}'`).join(', ')}]`).join(', ')}}`;
+  };
+  const reset = () => { carts = {}; made = 0; $('#c', el).textContent = mode === 'set' ? 'carts = {}' : 'carts = defaultdict(Cart)   # Cart — без дужок'; render(); };
+  $$('.m', el).forEach(b => b.onclick = () => { mode = b.dataset.k; reset(); });
+  $$('.a', el).forEach(b => b.onclick = () => {
+    const [who, what] = ACT[+b.dataset.i];
+    if (mode === 'set') { made++; if (!carts[who]) carts[who] = []; }
+    else if (!carts[who]) { made++; carts[who] = []; }
+    carts[who].push(what);
+    $('#c', el).textContent += mode === 'set' ? `\ncarts.setdefault("${who}", Cart()).add_product("${what}")` : `\ncarts["${who}"].add_product("${what}")`;
+    render();
+  });
+  reset();
+});
+
+/* 13. Свої функції вищого порядку */
+add('patterns', 'II. Функція як об\'єкт', (el) => {
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділи 5–7</p>
+    <h2>Словник команд · callback · фабрика</h2>
+    <p class="lead">Тепер функції вищого порядку пишемо самі. Три патерни — три способи тримати функцію як значення.</p>
+    <table class="tbl"><tbody>
+      <tr><td><b>Словник команд</b></td><td>нова команда — рядок у <code>COMMANDS</code>; <code>run</code> не змінюється (OCP)</td></tr>
+      <tr><td><b>Callback</b></td><td><code>dispatch</code> знає <b>коли</b>, той, хто викликає, — <b>що</b></td></tr>
+      <tr><td><b>Фабрика</b></td><td>функція створює функцію, замикання пам'ятає <code>percent</code></td></tr>
+    </tbody></table>
+  </div>
+  <div class="widget">
+    <span class="wlabel">run(command, [540.0, 320.0, 980.0])</span>
+    <div class="controls"><button class="btn ghost c" data-k="report" type="button">"report"</button><button class="btn ghost c" data-k="top" type="button">"top"</button><button class="btn ghost c" data-k="fly" type="button">"fly"</button></div>
+    <pre class="raw" id="o1"></pre>
+    <span class="wlabel">dispatch(deliveries[0], notify)</span>
+    <div class="controls"><button class="btn ghost n" data-k="sms" type="button">notify_sms</button><button class="btn ghost n" data-k="tg" type="button">notify_telegram</button><button class="btn ghost n" data-k="list" type="button">sent.append</button></div>
+    <pre class="raw" id="o2"></pre>
+    <span class="wlabel">make_discount(percent)(540.0)</span>
+    <div class="range"><span>percent</span><input type="range" id="pc" min="0" max="50" step="5" value="10"><b id="pv">10</b></div>
+    <pre class="raw" id="o3"></pre>
+  </div>`;
+  const C = { report: 'Замовлень: 3, виторг: 1840.00 грн', top: 'Найбільший чек: 980.00 грн', fly: 'Помилка: невідома команда fly. Є: report, top' };
+  const msg = 'Замовлення №1: водій D-3 виїхав, 230 грн';
+  const N = { sms: `SMS: ${msg}`, tg: `Telegram: ${msg}`, list: `sent == ['${msg}']` };
+  $$('.c', el).forEach(b => b.onclick = () => { $$('.c', el).forEach(x => x.classList.toggle('sel', x === b)); $('#o1', el).textContent = C[b.dataset.k]; });
+  $$('.n', el).forEach(b => b.onclick = () => { $$('.n', el).forEach(x => x.classList.toggle('sel', x === b)); $('#o2', el).textContent = N[b.dataset.k]; });
+  const disc = () => { const p = +$('#pc', el).value; $('#pv', el).textContent = p; const v = Math.round(540 * (100 - p) / 100 * 100) / 100; $('#o3', el).textContent = `make_discount(${p}) → функція apply\napply(540.0) → ${Number.isInteger(v) ? v.toFixed(1) : v}`; };
+  $('#pc', el).oninput = disc; disc();
+  $$('.c', el)[0].click(); $$('.n', el)[0].click();
+});
+
+/* ===== Частина III ===== */
+/* 14. ФЛОВ — серце уроку */
+add('flow', 'III. Потік даних', (el, ctx) => {
+  const SC = {
+    s10: ['① SUMMER10 · Оболонь', mkOrder(540, 'Оболонь', 'SUMMER10'), PROMOS],
+    none: ['② без промокоду · Поділ', mkOrder(320, 'Поділ', null), PROMOS],
+    vip: ['③ VIP20 · Печерськ', mkOrder(980, 'Печерськ', 'VIP20'), PROMOS],
+    bad: ['④ невідомий промокод ❌', mkOrder(540, 'Оболонь', 'FREE100'), PROMOS],
+    winter: ['⑤ зима: SNOW15', mkOrder(540, 'Оболонь', 'SNOW15'), WINTER_PROMOS],
+  };
+  const NODE = {
+    input: ['📥', 'Вхід (оболонка)', 'сайт / бот → order', 'c-m'],
+    validate_order: ['✔️', 'validate_order', 'total > 0?', 'c-s'],
+    apply_promo: ['🏷️', 'partial(apply_promo, promos=…)', 'знижка за довідником', 'c-s'],
+    add_delivery: ['🚚', 'partial(add_delivery, fee=80)', 'доставка', 'c-s'],
+    round_total: ['🔢', 'round_total', 'округлення до копійок', 'c-s'],
+    output: ['📤', 'Вихід (оболонка)', 'print / SMS / база', 'c-m'],
+    error: ['❌', 'on_error (оболонка)', 'показати клієнту, записати в лог', 'c-e'],
+  };
+  const CODE = {
+    validate_order: ['if order["total"] <= 0:', '    raise ValueError("порожнє замовлення")', 'return order'],
+    apply_promo: ['code = order.get("promo")', 'if not code:', '    return order', 'if code not in promos:', '    raise ValueError(f"невідомий промокод: {code}")', 'return {**order, "total": order["total"] * (100 - promos[code]) / 100}'],
+    add_delivery: ['return {**order, "total": order["total"] + fee}'],
+    round_total: ['return {**order, "total": round(order["total"], digits)}'],
+  };
+  const KEYS = ['input', 'validate_order', 'apply_promo', 'add_delivery', 'round_total', 'output', 'error'];
+  let sc = 's10', i = 0, path = [];
+  el.classList.add('wide');
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Серце уроку · розділи 8–9</p>
+    <h2>Шлях замовлення крізь конвеєр</h2>
+    <p class="lead">Один <code>run_pipeline(order, CHECKOUT)</code> — п'ять сценаріїв. Обери сценарій і йди кроками: на кожному кроці видно справжнє замовлення.</p>
+    <div class="tabs">${Object.entries(SC).map(([k, v]) => `<button class="btn ghost sc" data-k="${k}" type="button">${v[0]}</button>`).join('')}</div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:28px;align-items:start">
+    <div class="widget">
+      <span class="wlabel">Схема (натисни будь-який вузол)</span>
+      <div class="flow" id="g">${KEYS.map(k => `<button type="button" class="fn ${NODE[k][3]}" data-k="${k}"><span class="ic">${NODE[k][0]}</span><span><b>${esc(NODE[k][1])}</b><br><span class="nd">${esc(NODE[k][2])}</span></span></button>`).join('')}</div>
+    </div>
+    <div class="widget">
+      <span class="wlabel" id="wl"></span>
+      <div class="steps" id="st"></div>
+      <h3 id="nt"></h3>
+      <p id="nl"></p>
+      <pre class="log" id="nc" style="min-height:0"></pre>
+      <pre class="raw" id="nd"></pre>
+      <p class="tip blue" id="nn"></p>
+      <div class="controls"><button class="btn ghost" id="b" type="button">← Крок</button><button class="btn" id="f" type="button">Крок →</button><button class="btn ghost" id="auto" type="button">Програти</button></div>
+    </div>
+  </div>`;
+  const build = () => {
+    const [, order, promos] = SC[sc];
+    const r = runCheckout(order, promos);
+    path = [{ k: 'input', data: order, text: `Замовлення приходить ззовні. Це <b>дані</b>: ядро ще нічого не рахувало.`, note: 'Оболонка: читає запит / повідомлення бота і створює словник <code>order</code>.' }];
+    r.trace.forEach(s => {
+      if (s.error) path.push({ k: s.name, data: s.before, err: s.error, text: `Крок <b>${s.name}</b> не може продовжити і <b>піднімає виняток</b>. Наступні кроки не виконуються.`, note: 'Ядро не друкує і не надсилає SMS — лише повідомляє про проблему винятком.' });
+      else path.push({ k: s.name, data: s.after, before: s.before, same: s.same, text: s.same ? `Крок нічого не змінив і повернув <b>те саме</b> замовлення.` : `Крок повернув <b>нове</b> замовлення: total ${pyNum(s.before.total)} → <b>${pyNum(s.after.total)}</b>. Старе не змінилось.`, note: s.name === 'apply_promo' ? `Довідник <code>${sc === 'winter' ? 'WINTER_PROMOS' : 'PROMOS'}</code> підставив <code>partial</code> ще під час збирання конвеєра.` : s.name === 'add_delivery' ? '<code>fee=80</code> зафіксовано через <code>partial</code>.' : 'Чиста функція: Order → Order.' });
+    });
+    if (r.error) path.push({ k: 'error', data: null, err: r.error, text: 'Виняток ловить <b>оболонка</b> і вирішує, що робити: показати клієнту, записати в лог, викликати <code>on_error</code>.', note: 'Два канали — on_success і on_error — розділ 12.' });
+    else path.push({ k: 'output', data: r.result, text: `Готово: до сплати <b>${pyNum(r.result.total)} грн</b>. Лише тепер — ефекти: показати, надіслати SMS, записати в базу.`, note: 'Ефекти — тільки на краю. Ядро лишилось чистим.' });
+  };
+  const show = () => {
+    const p = path[i];
+    $$('.sc', el).forEach(b => b.classList.toggle('sel', b.dataset.k === sc));
+    const ks = path.map(x => x.k);
+    $$('.fn', el).forEach(b => { const j = ks.indexOf(b.dataset.k); b.classList.toggle('off', j < 0); b.classList.toggle('on', b.dataset.k === p.k); b.classList.toggle('done', j >= 0 && j < i); });
+    $('#st', el).innerHTML = path.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('');
+    $('#wl', el).textContent = `${SC[sc][0]} · крок ${i + 1} / ${path.length}`;
+    $('#nt', el).textContent = `${NODE[p.k][0]} ${NODE[p.k][1]}`;
+    $('#nl', el).innerHTML = p.text;
+    $('#nc', el).textContent = CODE[p.k] ? CODE[p.k].join('\n') : (p.k === 'input' ? 'order = ' + pyOrder(SC[sc][1]) : p.k === 'output' ? 'print(f"До сплати: {result[\'total\']}")   # або SMS, база' : 'except ValueError as error:\n    on_error(str(error))');
+    $('#nd', el).innerHTML = p.err ? `<span class="bad">${esc(p.err)}</span>` : `<span class="dim">order →</span> <span class="ok">${esc(pyOrder(p.data))}</span>`;
+    $('#nn', el).innerHTML = p.note;
+    $('#b', el).disabled = i === 0; $('#f', el).disabled = i === path.length - 1;
+  };
+  $$('.sc', el).forEach(b => b.onclick = () => { ctx.run++; sc = b.dataset.k; i = 0; build(); show(); });
+  $$('.fn', el).forEach(b => b.onclick = () => { ctx.run++; const j = path.findIndex(x => x.k === b.dataset.k); if (j >= 0) { i = j; show(); } });
+  $('#b', el).onclick = () => { ctx.run++; i--; show(); };
+  $('#f', el).onclick = () => { ctx.run++; i++; show(); };
+  $('#auto', el).onclick = async () => { const my = ++ctx.run; for (i = 0; i < path.length; i++) { show(); await sleep(1500); if (my !== ctx.run) return; } i = path.length - 1; };
+  build(); show();
+});
+
+/* 15. Код флову: які рядки виконуються */
+add('outcomes', 'III. Потік даних', (el) => {
+  const CODE = [
+    ['def apply_promo(order: Order, promos: dict[str, int]) -> Order:', '', 'all'],
+    ['    code = order.get("promo")', '', 'all'],
+    ['    if not code:', '', 'all'],
+    ['        return order', '', 'none'],
+    ['    if code not in promos:', '', 'ok bad'],
+    ['        raise ValueError(f"невідомий промокод: {code}")', '', 'bad'],
+    ['    return {**order, "total": order["total"] * (100 - promos[code]) / 100}', '', 'ok'],
+  ];
+  const O = {
+    ok: ['SUMMER10', '<span class="pill ok">промокод є в довіднику</span> → нове замовлення, total 540 → <b>486.0</b>', 'Обидві перевірки пройдено, функція створює <b>новий</b> словник <code>{**order, "total": …}</code>.'],
+    none: ['None', '<span class="pill info">без промокоду</span> → <b>те саме</b> замовлення', 'Ранній <code>return order</code>: нічого змінювати — нічого й не створюємо.'],
+    bad: ['FREE100', '<span class="pill bad">невідомий промокод</span> → <b>ValueError</b>', 'Ядро не друкує «помилка» — воно піднімає виняток. Що показати клієнту, вирішить оболонка.'],
+  };
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Код кроку</p>
+    <h2>Одна функція — три результати</h2>
+    <p class="lead">Обери промокод — підсвітяться рядки <code>apply_promo</code>, які реально виконаються.</p>
+    <div class="caption" id="cap"></div>
+    <p class="tip">Зверни увагу: жодного <code>print</code>, жодного звернення до бази. <code>promos</code> приходить аргументом — тому функцію легко перевірити: <code>assert apply_promo(order, {"SUMMER10": 10})["total"] == 486.0</code>.</p>
+  </div>
+  <div class="widget">
+    <div class="tabs">${Object.entries(O).map(([k, v]) => `<button class="btn ghost t" data-k="${k}" type="button">promo = ${v[0]}</button>`).join('')}</div>
+    <span class="wlabel">apply_promo</span>
+    ${codeLines(CODE.map(c => [c[0], c[1]]), 'vc')}
+    <div id="res"></div>
+  </div>`;
+  const show = k => {
+    $$('.t', el).forEach(b => b.classList.toggle('sel', b.dataset.k === k));
+    $$('#vc .ln', el).forEach((ln, j) => { const on = CODE[j][2] === 'all' || CODE[j][2].split(' ').includes(k); ln.classList.toggle('pick', on); ln.style.opacity = on ? 1 : .35; });
+    $('#res', el).innerHTML = `<p>${O[k][1]}</p>`; $('#cap', el).innerHTML = O[k][2];
+  };
+  $$('.t', el).forEach(b => b.onclick = () => show(b.dataset.k)); show('ok');
+});
+
+/* 16. partial: конфігурація наперед */
+add('partial', 'III. Потік даних', (el) => {
+  let season = 'summer';
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 9 · partial</p>
+    <h2>Що фіксує partial, а що приходить потім</h2>
+    <p class="lead"><code>partial</code> — кнопка «еспресо» на кавомашині: напій вибрано наперед, лишилося сказати порцію. Ми фіксуємо <b>довідник</b> знижок, а не знижку 10 %: конкретний промокод кожне замовлення приносить саме.</p>
+    <table class="tbl"><thead><tr><th>Поняття</th><th>У нашому прикладі</th></tr></thead><tbody>
+      <tr><td>Дані</td><td><code>order</code> — щоразу нові</td></tr>
+      <tr><td>Конфігурація</td><td><code>PROMOS</code>, тариф 80 — змінюються рідко</td></tr>
+      <tr><td><code>partial</code></td><td>прив'язує конфігурацію наперед</td></tr>
+      <tr><td>Конвеєр</td><td>кроки з одним інтерфейсом Order → Order</td></tr>
+    </tbody></table>
+  </div>
+  <div class="widget">
+    <div class="tabs"><button class="btn ghost s" data-k="summer" type="button">Літо: PROMOS</button><button class="btn ghost s" data-k="winter" type="button">Зима: WINTER_PROMOS</button></div>
+    <pre class="code" id="c"></pre>
+    <span class="wlabel">Ті самі замовлення — інша конфігурація</span>
+    <table class="tbl" id="tb"><thead><tr><th>order</th><th>результат</th></tr></thead><tbody></tbody></table>
+    <div class="caption">Функції <code>apply_promo</code>, <code>add_delivery</code> і <code>run_pipeline</code> <b>не змінились</b>. Змінилось лише те, що ми «вставили» через <code>partial</code>.</div>
+  </div>`;
+  const ORD = [mkOrder(540, 'Оболонь', 'SUMMER10'), mkOrder(320, 'Поділ', null), mkOrder(980, 'Печерськ', 'VIP20'), mkOrder(540, 'Оболонь', 'SNOW15')];
+  const show = () => {
+    $$('.s', el).forEach(b => b.classList.toggle('sel', b.dataset.k === season));
+    const name = season === 'summer' ? 'PROMOS' : 'WINTER_PROMOS', promos = season === 'summer' ? PROMOS : WINTER_PROMOS;
+    $('#c', el).textContent = `${name} = ${season === 'summer' ? '{"SUMMER10": 10, "VIP20": 20, "WELCOME5": 5}' : '{"SNOW15": 15}'}\n\nCHECKOUT = [validate_order,\n            partial(apply_promo, promos=${name}),\n            partial(add_delivery, fee=80),\n            round_total]`;
+    $('#tb tbody', el).innerHTML = ORD.map(o => { const r = runCheckout(o, promos); return `<tr><td class="mono">${esc(String(o.total.v))} · ${esc(o.promo ?? 'None')}</td><td class="mono">${r.error ? `<span class="pill bad">${esc(r.error)}</span>` : `<span class="pill ok">${pyNum(r.result.total)}</span>`}</td></tr>`; }).join('');
+  };
+  $$('.s', el).forEach(b => b.onclick = () => { season = b.dataset.k; show(); }); show();
+});
+
+/* 17. Лінивий конвеєр */
+add('lazy', 'III. Потік даних', (el) => {
+  const OUT = ['  filter(230)', '  map(230)', 'отримав 250', '  filter(180)', '  filter(270)', '  map(270)', 'отримав 290', '  filter(150)'];
+  let i = 0;
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 8 · Martin, ch. 4 «Laziness»</p>
+    <h2>Дані йдуть по одному</h2>
+    <p class="lead">Зібрати конвеєр з <code>filter</code> і <code>map</code> — ще нічого не порахувати. Кожна вартість проходить <b>увесь</b> конвеєр, перш ніж прийде наступна.</p>
+    ${codeLines([['stream = iter(fares)'], ['expensive = filter(trace("filter", lambda fare: fare >= 200), stream)'], ['with_fee = map(trace("map", lambda fare: fare + 20), expensive)'], ['print("конвеєр зібрано — ще нічого не пораховано")', 'dim'], [''], ['for total in with_fee:'], ['    print("отримав", total)']])}
+    <p class="tip blue">Тому мільйон доставок не займає мегабайти: <code>islice(…, 3)</code> бере три й зупиняє весь конвеєр.</p>
+  </div>
+  <div class="widget">
+    <span class="wlabel">fares = [230, 180, 270, 150] · справжній вивід ноутбука</span>
+    <pre class="log" id="log">конвеєр зібрано — ще нічого не пораховано\n</pre>
+    <div class="controls"><button class="btn" id="f" type="button">Наступний рядок →</button><button class="btn ghost" id="r" type="button">Спочатку</button></div>
+    <div class="caption" id="cap">180 і 150 не проходять <code>filter</code> — і <code>map</code> для них не викликається взагалі.</div>
+  </div>`;
+  $('#f', el).onclick = () => { if (i >= OUT.length) return; const l = OUT[i++]; $('#log', el).innerHTML += (l.startsWith('отримав') ? `<span class="ok">${l}</span>` : l.includes('filter') ? `<span class="warn">${l}</span>` : l) + '\n'; if (i === OUT.length) $('#f', el).disabled = true; };
+  $('#r', el).onclick = () => { i = 0; $('#log', el).innerHTML = 'конвеєр зібрано — ще нічого не пораховано\n'; $('#f', el).disabled = false; };
+});
+
+/* 18. Декоратор */
+add('decorator', 'III. Потік даних', (el) => {
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 10 · Декоратор — це теж фабрика</p>
+    <h2>Лог додано ззовні, кроки лишились чистими</h2>
+    <p class="lead">Декоратор приймає функцію (вищого порядку), створює нову (фабрика) і пам'ятає оригінал (замикання). Застосувати можна й без <code>@</code> — до всіх кроків конвеєра.</p>
+    ${codeLines([['def log_calls(func):'], ['    @wraps(func)'], ['    def wrapper(*args, **kwargs):'], ['        result = func(*args, **kwargs)'], ['        print(f"  {func.__name__}{args} -> {result}")', 'warn'], ['        return result'], ['    return wrapper'], [''], ['logged_checkout = [log_calls(step) for step in checkout]'], ['print(run_pipeline(540.0, logged_checkout))']])}
+  </div>
+  <div class="widget">
+    <div class="controls"><button class="btn" id="a" type="button">run_pipeline(540.0, checkout)</button><button class="btn" id="b" type="button">run_pipeline(540.0, logged_checkout)</button></div>
+    <pre class="log" id="log"></pre>
+    <div class="caption">Patterns у Мартіна (ch. 16): <b>Decorator</b> у функціональному коді — просто функція, що обгортає функцію.</div>
+  </div>`;
+  $('#a', el).onclick = () => { $('#log', el).innerHTML = '<span class="ok">566</span>'; };
+  $('#b', el).onclick = () => { $('#log', el).innerHTML = '<span class="warn">  apply(540.0,) -> 486.0\n  add_fee(486.0,) -> 566.0\n  to_uah(566.0,) -> 566</span>\n<span class="ok">566</span>'; };
+});
+
+/* ===== Частина IV ===== */
+/* 19. Чисте ядро, ефекти на краях */
+add('core', 'IV. Архітектура', (el) => {
+  const MSG = ['D-1: за зміну 180 грн', 'D-2: за зміну 150 грн', 'D-3: за зміну 500 грн'];
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Розділ 11 · Functional Core, Imperative Shell</p>
+    <h2>Межа ефектів</h2>
+    <p class="lead">Наприкінці зміни кожен водій отримує повідомлення з виторгом. <code>shift_messages</code> лише <b>рахує</b> і повертає тексти. <code>close_shift</code> лише <b>надсилає</b> — через переданий канал.</p>
+    <div class="onion">
+      <div class="layer in"><span>📥 край: deliveries</span><span>дані входять</span></div>
+      <div class="layer core">⚙️ ядро: shift_messages(deliveries) → list[str]</div>
+      <div class="layer out"><span>📤 край: close_shift(deliveries, notify)</span><span>ефекти виходять</span></div>
+    </div>
+    <p class="tip green">Ядро тестується одним <code>assert</code>: <code>assert shift_messages([]) == []</code>. Канал виводу міняється аргументом.</p>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Ядро — завжди однаковий результат</span>
+    <pre class="raw">shift_messages(deliveries)\n<span class="ok">${esc(JSON.stringify(MSG).replace(/"/g, "'").replace(/','/g, "', '"))}</span></pre>
+    <span class="wlabel">Край — обери канал</span>
+    <div class="tabs"><button class="btn ghost n" data-k="sms" type="button">notify_sms</button><button class="btn ghost n" data-k="tg" type="button">notify_telegram</button><button class="btn ghost n" data-k="test" type="button">sent.append (тест)</button></div>
+    <pre class="log" id="o"></pre>
+    <div class="caption" id="cap"></div>
+  </div>`;
+  const N = {
+    sms: [MSG.map(m => `SMS: ${m}`).join('\n'), 'Реальний канал: SMS.'],
+    tg: [MSG.map(m => `Telegram: ${m}`).join('\n'), 'Інший канал — <b>жодного</b> рядка в ядрі не змінено.'],
+    test: [`sent == ${JSON.stringify(MSG).replace(/"/g, "'").replace(/','/g, "', '")}`, 'У тесті канал — звичайний список: нічого не надсилається, а все видно.'],
+  };
+  const show = k => { $$('.n', el).forEach(b => b.classList.toggle('sel', b.dataset.k === k)); $('#o', el).textContent = N[k][0]; $('#cap', el).innerHTML = N[k][1]; };
+  $$('.n', el).forEach(b => b.onclick = () => show(b.dataset.k)); show('sms');
+});
+
+/* 20. SOLID у збудованому */
+add('solid', 'IV. Архітектура', (el) => {
+  let extra = false;
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Martin, ch. 12 «SOLID»</p>
+    <h2>SOLID у тому, що ми збудували</h2>
+    <table class="tbl"><thead><tr><th>Принцип</th><th>Де в коді</th></tr></thead><tbody>
+      <tr><td><b>SRP</b></td><td><code>apply_promo</code>, <code>add_delivery</code>, <code>round_total</code> — кожна одна операція; <code>shift_messages</code> рахує, <code>close_shift</code> надсилає</td></tr>
+      <tr><td><b>OCP</b></td><td>новий крок — елемент <code>CHECKOUT</code>, нова команда — рядок у <code>COMMANDS</code>; <code>run_pipeline</code> і <code>run</code> не змінюються</td></tr>
+      <tr><td><b>DIP</b></td><td><code>close_shift</code> залежить від контракту <code>Notify</code>, <code>apply_promo</code> — від аргументу <code>promos</code>, а не від бази</td></tr>
+    </tbody></table>
+    <p class="note"><code>partial</code> сам по собі ще не DIP — він лише допомагає передати залежність. DIP — це правильні межі й контракти.</p>
+  </div>
+  <div class="widget">
+    <span class="wlabel">OCP наживо: додай крок «пакування +15 грн»</span>
+    <div class="controls"><button class="btn" id="t" type="button">+ add_packaging_fee</button></div>
+    <pre class="code" id="c"></pre>
+    <pre class="code">def run_pipeline(value, steps):      <span class="dim"># не змінився</span>
+    for step in steps:
+        value = step(value)
+    return value</pre>
+    <pre class="raw" id="o"></pre>
+  </div>`;
+  const show = () => {
+    $('#t', el).textContent = extra ? '− прибрати крок' : '+ add_packaging_fee';
+    $('#c', el).innerHTML = esc(`CHECKOUT = [\n    validate_order,\n    partial(apply_promo, promos=PROMOS),\n    partial(add_delivery, fee=80),\n`) + (extra ? '<span class="ok">    add_packaging_fee,                  # новий крок\n</span>' : '') + esc('    round_total,\n]');
+    const r = runCheckout(mkOrder(540, 'Оболонь', 'SUMMER10'), PROMOS, 80, []);
+    const total = extra ? Math.round((r.result.total.v + 15) * 100) / 100 : r.result.total.v;
+    $('#o', el).innerHTML = `run_pipeline(order, CHECKOUT)["total"]  →  <span class="ok">${Number.isInteger(total) ? total.toFixed(1) : total}</span>`;
+  };
+  $('#t', el).onclick = () => { extra = !extra; show(); }; show();
+});
+
+/* ===== Практика ===== */
+/* 21. Матеріали */
+add('materials', 'Практика', (el) => {
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Матеріали уроку</p>
+    <h2>Де практикуватись</h2>
+    <p class="lead">Ноутбук іде тим самим маршрутом: Частина I — ідеї, II — функція як об'єкт, III — потік даних, IV — архітектура, далі розібраний приклад <code>CHECKOUT</code> і вправи.</p>
+    <p class="tip green">Порядок: прогноз → запуск клітинки → вправа з <code>assert</code>. Наприкінці — міні-проєкт: конвеєр для коментаря до замовлення.</p>
+  </div>
+  <div class="widget">
+    <div class="cards">
+      <div class="card"><h3>📓 Ноутбук</h3><span class="note"><code>note_lesson_19_functions_first_class_student.ipynb</code> — 12 розділів, вправи 0–5, міні-проєкт, додаткові завдання «Таксі».</span></div>
+      <div class="card"><h3>📖 Книга</h3><span class="note">${link(BOOK, 'Урок 19. Функціональне програмування')} — теорія тим самим маршрутом.</span></div>
+      <div class="card"><h3>🧭 Від системи до коду.html</h3><span class="note">Гра-тренажер у теці уроку: сервіс доставки проєктується зверху вниз.</span></div>
+      <div class="card"><h3>🧩 П'ять патернів</h3><span class="note">${link(REPO + 'pattern_01_callback.md', 'Callback')} · ${link(REPO + 'pattern_02_factory.md', 'Factory')} · ${link(REPO + 'pattern_03_decorator.md', 'Decorator')} · ${link(REPO + 'pattern_04_pipeline.md', 'Pipeline')} · ${link(REPO + 'pattern_05_pure_functions.md', 'Pure Functions')}</span></div>
+      <div class="card"><h3>📘 Robert C. Martin</h3><span class="note">${link(FD, 'Functional Design')} (2023) · ${link(FD_GH, 'код прикладів')}</span></div>
+    </div>
+    <span class="wlabel">Далі в курсі</span>
+    <p>Урок 20 — класи: лічильник <code>make_counter</code> — це дані й функція разом, клас зробить це явно. Урок 26 — тести з <code>pytest</code> для чистого ядра.</p>
+  </div>`;
+});
+
+/* 22. Квіз */
+add('quiz', 'Практика', (el) => {
+  const Q = [
+    ['add_to_shift(230), add_to_shift(230) дає 230 460. Чому функція нечиста?', ['Повертає int', 'Змінює глобальну змінну', 'Має аргумент', 'Не має docstring'], 1, 'Той самий вхід — різний результат: функція змінює <code>shift_total</code> поза собою.'],
+    ['Що поверне apply_promo для замовлення без промокоду?', ['None', 'Нове замовлення', 'Те саме замовлення', 'ValueError'], 2, 'Ранній <code>return order</code>: змінювати нічого — нового словника не створюємо.'],
+    ['run_pipeline(order, [validate_order, apply_promo]) падає з TypeError. Чому?', ['Неправильний порядок', 'apply_promo хоче ще promos', 'order не словник', 'Нема round_total'], 1, 'Конвеєр викликає кроки з одним аргументом. <code>partial(apply_promo, promos=PROMOS)</code> відновлює контракт Order → Order.'],
+    ['Що саме фіксує partial(apply_promo, promos=PROMOS)?', ['Знижку 10 %', 'Довідник промокодів', 'Конкретне замовлення', 'Результат'], 1, 'Фіксується конфігурація. Промокод кожне замовлення приносить саме.'],
+    ['Де місце print і SMS у функціональній архітектурі?', ['У кожному кроці', 'В apply_promo', 'На краях — в оболонці', 'Ніде'], 2, 'Ядро повертає дані; ефекти — у маленьких функціях на межі, канал передається аргументом.'],
+    ['defaultdict(Cart) чи setdefault(k, Cart())? Що створює Cart лише для нового ключа?', ['setdefault', 'defaultdict', 'обидва', 'жоден'], 1, '<code>defaultdict</code> отримує <b>функцію</b>-фабрику і викликає її лише тоді, коли ключа нема.'],
+  ];
+  let i = 0, score = 0, answered = false;
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Перевір себе</p>
+    <h2>Шість питань без коду</h2>
+    <p class="lead">Спершу відповідь — потім пояснення.</p>
+    <div class="stats"><div class="stat"><span class="sl">Правильно</span><span class="big" id="sc">0 / ${Q.length}</span></div></div>
+  </div>
+  <div class="widget">
+    <span class="wlabel" id="qn"></span>
+    <p class="q" id="qq"></p>
+    <div class="opts" id="qo"></div>
+    <p class="fb" id="fb"></p>
+    <div class="controls"><button class="btn" id="qnext" type="button">Наступне питання</button></div>
+  </div>`;
+  const show = () => {
+    answered = false;
+    const [q, opts] = Q[i];
+    $('#qn', el).textContent = `Питання ${i + 1} / ${Q.length}`;
+    $('#qq', el).textContent = q;
+    $('#qo', el).innerHTML = opts.map((o, j) => `<button type="button" class="opt" data-j="${j}">${esc(o)}</button>`).join('');
+    $('#fb', el).textContent = '';
+    $('#qnext', el).disabled = true;
+    $('#qnext', el).textContent = i === Q.length - 1 ? 'Пройти ще раз' : 'Наступне питання';
+    $$('.opt', el).forEach(b => b.onclick = () => {
+      if (answered) return; answered = true;
+      const j = +b.dataset.j, ok = j === Q[i][2];
+      if (ok) score++;
+      $$('.opt', el).forEach((x, n) => { if (n === Q[i][2]) x.classList.add('right'); });
+      if (!ok) b.classList.add('wrong');
+      $('#fb', el).innerHTML = `<b>${ok ? 'Так.' : 'Не зовсім.'}</b> ${Q[i][3]}`;
+      $('#sc', el).textContent = `${score} / ${Q.length}`;
+      $('#qnext', el).disabled = false;
+    });
+  };
+  $('#qnext', el).onclick = () => { if (i === Q.length - 1) { i = 0; score = 0; $('#sc', el).textContent = `0 / ${Q.length}`; } else i++; show(); };
+  show();
+});
+
+/* 23. Підсумок */
+add('summary', 'Практика', (el, ctx) => {
+  el.innerHTML = `
+  <div class="text">
+    <p class="eyebrow">Уся картина</p>
+    <h2>П'ять речень, які варто запам'ятати</h2>
+    <div class="sumlist">
+      <div class="sumrow"><span class="sn">1</span><span>Програма — <b>потік перетворень даних</b>, а не набір змін спільного стану.</span></div>
+      <div class="sumrow"><span class="sn">2</span><span><b>Чиста функція</b>: той самий вхід → той самий результат, без побічних ефектів.</span></div>
+      <div class="sumrow"><span class="sn">3</span><span>Функція — <b>об'єкт</b>: її кладуть у словник, передають як callback, повертають з фабрики.</span></div>
+      <div class="sumrow"><span class="sn">4</span><span>Конвеєр тримається на контракті <b>Order → Order</b>; <code>partial</code> вставляє конфігурацію наперед.</span></div>
+      <div class="sumrow"><span class="sn">5</span><span><b>Чисте ядро, ефекти на краях</b>: бізнес-правила окремо від бази, API і друку.</span></div>
+    </div>
+  </div>
+  <div class="widget">
+    <span class="wlabel">Ланцюг уроку</span>
+    <div id="ch" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="controls"><button class="btn ghost" id="again" type="button">Ще раз</button><button class="btn" id="home" type="button">На початок</button></div>
+  </div>`;
+  const L = ['Архітектура: дані → конфігурація → ядро → оболонка', 'Імперативно vs функціонально', 'Проблема з присвоєнням → чисті функції', 'Незмінність: {**order, …}, NamedTuple', 'Функція як об\'єкт: key=, map, filter, Counter', 'Словник команд · callback · фабрика', 'Конвеєр Order → Order, лінивість', 'partial: конфігурація наперед', 'Декоратор ззовні', 'Чисте ядро, ефекти на краях, SOLID'];
+  const play = async () => {
+    const my = ++ctx.run, box = $('#ch', el); box.innerHTML = '';
+    for (let i = 0; i < L.length; i++) {
+      await sleep(i ? 380 : 100); if (my !== ctx.run) return;
+      box.insertAdjacentHTML('beforeend', `<div class="card pop" style="padding:8px 14px;flex-direction:row;align-items:center;gap:10px"><span class="pill ${i === L.length - 1 ? 'ok' : 'info'}">${i + 1}</span>${esc(L[i])}</div>`);
+    }
+  };
+  $('#again', el).onclick = play; $('#home', el).onclick = () => go(0);
+  play();
+});
+
+/* ---------- навігація ---------- */
+const main = $('#main'), dots = $('#dots');
+let cur = -1; const ctx = { run: 0 };
+dots.innerHTML = S.map((s, i) => `<button type="button" class="dot ${i > 0 && S[i - 1].section !== s.section ? 'sec' : ''}" aria-label="Екран ${i + 1}" title="${esc(s.section)}"></button>`).join('');
+$$('.dot').forEach((d, i) => d.onclick = () => go(i));
+function go(i, fromHash) {
+  i = Math.max(0, Math.min(S.length - 1, i));
+  if (i === cur) return;
+  cur = i; ctx.run++;
+  const sc = S[i];
+  const el = document.createElement('section');
+  el.className = 'stage scene-enter';
+  sc.render(el, ctx);
+  main.replaceChildren(el); main.scrollTop = 0;
+  $('#sect').textContent = sc.section;
+  $('#counter').textContent = `${i + 1} / ${S.length}`;
+  $$('.dot').forEach((d, j) => { d.classList.toggle('on', j === i); d.setAttribute('aria-current', j === i ? 'step' : 'false'); });
+  $('#prev').disabled = i === 0; $('#next').disabled = i === S.length - 1;
+  if (!fromHash && location.hash !== '#' + sc.id) { try { history.replaceState(null, '', '#' + sc.id); } catch (e) { location.hash = sc.id; } }
+}
+$('#prev').onclick = () => go(cur - 1);
+$('#next').onclick = () => go(cur + 1);
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea, select')) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(cur + 1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1); }
+});
+const fromHash = () => { const id = location.hash.slice(1); const i = S.findIndex(s => s.id === id); return i < 0 ? 0 : i; };
+window.addEventListener('hashchange', () => go(fromHash(), true));
+go(fromHash(), true);
+})();
+</script>
+</body>
+</html>
